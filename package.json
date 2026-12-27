@@ -1,6 +1,6 @@
 {
   "name": "secrat",
-  "version": "0.1.3",
+  "version": "1.0.0",
   "description": "First-party traffic reporting, login auditing and registration controls for AI agents.",
   "keywords": [
     "analytics",
