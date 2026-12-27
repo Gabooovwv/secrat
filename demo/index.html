@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Secrat · Forgalom és hozzáférés</title>
+  <link rel="stylesheet" href="/demo.css">
+  <script type="module" src="/demo.js"></script>
+</head>
+<body>
+  <header>
+    <div class="frame">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="#143a33"/>
+        <path d="M24 8H13L7 15h13M8 24h11l6-7H12" stroke="#adf4bb" stroke-width="3" fill="none" stroke-linejoin="round"/>
+      </svg>
+      <strong>secrat</strong>
+      <span class="demo">Helyi demó</span>
+      <span role="status" id="status">Kapcsolódás…</span>
+    </div>
+  </header>
+  <main class="frame">
+    <div class="title">
+      <h1>Forgalom és hozzáférés</h1>
+      <span id="since"></span>
+    </div>
+    <div class="overview">
+      <section>
+        <h2>Oldalmegtekintések</h2>
+        <strong id="views">0</strong>
+        <div class="bar" aria-hidden="true"><i class="human"></i><i class="ai"></i><i class="bot"></i><i class="unknown"></i></div>
+        <div class="metrics">
+          <span><i class="human"></i>Ember <b id="human">0</b></span>
+          <span><i class="ai"></i>AI <b id="ai">0</b></span>
+          <span><i class="bot"></i>Egyéb bot <b id="bot">0</b></span>
+          <span><i class="unknown"></i>Ismeretlen <b id="unknown">0</b></span>
+        </div>
+      </section>
+      <section>
+        <h2>Belépési kísérletek</h2>
+        <strong id="logins">0</strong>
+        <div class="metrics">
+          <span>Sikeres <b id="success">0</b></span>
+          <span>Sikertelen <b id="failure">0</b></span>
+          <span>Ismeretlen eredmény <b id="uncertain">0</b></span>
+        </div>
+      </section>
+      <section>
+        <h2>Regisztrációs kérések</h2>
+        <strong id="registrations">0</strong>
+        <div class="metrics">
+          <span>Engedélyezve <b id="allowed">0</b></span>
+          <span>Elutasítva <b id="blocked">0</b></span>
+        </div>
+      </section>
+    </div>
+    <div class="dashboard">
+      <section class="log">
+        <div class="heading">
+          <h2>Eseménynapló</h2>
+          <select id="filter" aria-label="Napló szűrése">
+            <option value="">Minden esemény</option>
+            <option value="pageview">Oldalmegtekintés</option>
+            <option value="login">Belépés</option>
+            <option value="registration">Regisztráció</option>
+          </select>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Idő</th><th>Látogató</th><th>Esemény</th><th>Eredmény</th></tr></thead>
+            <tbody id="events"></tbody>
+          </table>
+          <p id="empty" hidden>Még nincs ilyen esemény.</p>
+        </div>
+      </section>
+      <aside>
+        <section>
+          <div class="heading">
+            <h2><label for="policy">AI-regisztráció</label></h2>
+            <input id="policy" type="checkbox" role="switch" disabled>
+          </div>
+          <p id="decision"></p>
+        </section>
+        <section>
+          <h2>Forgalom szimulálása</h2>
+          <select id="client" aria-label="Tesztlátogató">
+            <option value="claude">AI · Claude-Agent</option>
+            <option value="openai">AI · ChatGPT-User</option>
+            <option value="human">Ember · Chrome</option>
+            <option value="bot">Egyéb bot · Googlebot</option>
+            <option value="unknown">Ismeretlen kliens</option>
+          </select>
+          <div class="actions">
+            <button data-action="page">Oldalmegtekintés</button>
+            <button data-action="success">Sikeres belépés</button>
+            <button data-action="failure">Sikertelen belépés</button>
+            <button data-action="register">Regisztráció próbája</button>
+          </div>
+          <p id="feedback" aria-live="polite">A próba nem hoz létre fiókot.</p>
+        </section>
+      </aside>
+    </div>
+    <footer>Az eredmények becslések. A napló az utolsó 100 eseményt mutatja, és a szerver újraindításakor törlődik.</footer>
+  </main>
+</body>
+</html>
