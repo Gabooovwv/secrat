@@ -1,6 +1,6 @@
 # Secrat
 
-A Secrat a saját szervereden összesíti az oldalmegtekintéseket, naplózza a belépési kísérleteket, és a fiók létrehozása előtt ellenőrzi az AI-regisztráció szabályát. TypeScript-típusokkal, ESM és CommonJS formátumban érkezik. Nincs futásidejű függősége.
+A Secrat a saját szervereden összesíti az oldalmegtekintéseket, naplózza a belépési kísérleteket, és a fiók létrehozása előtt ellenőrzi az AI-regisztráció szabályát. TypeScript-típusokkal, ESM és CommonJS formátumban érkezik. Kötelező futásidejű függősége nincs. Az Angular- és Vue-belépési pontok a fogadó alkalmazás saját `@angular/core` vagy `vue` csomagját használják.
 
 **Alapból a felismert AI-k regisztrációját tiltja.** Az osztályozás becslés. Az azonosítóit elrejtő automatizált böngésző embernek tűnhet. A csomag a normál hitelesítést és a visszaélések elleni védelmet az alkalmazásra bízza.
 
@@ -114,31 +114,41 @@ export function TrafficMonitor() {
 
 ### Angular
 
-Az alkalmazás gyökérkomponensének konstruktorában indítsd a mérést az [első böngészős renderelés után](https://angular.dev/api/core/afterNextRender).
+Angular 20 vagy újabb alkalmazásban a `provideSecratTracking` providert vedd fel az alkalmazás konfigurációjába. SSR esetén a szerveren hatástalan, a böngészős induláskor elindul.
 
 ```ts
-import { afterNextRender, DestroyRef, inject } from "@angular/core"
-import { startTracking } from "secrat/browser"
+// app.config.ts
+import { ApplicationConfig } from "@angular/core"
+import { provideRouter } from "@angular/router"
+import { provideSecratTracking } from "secrat/angular"
+import { routes } from "./app.routes"
 
-// A meglévő AppComponent osztályban
-constructor() {
-  const destroy = inject(DestroyRef)
-  afterNextRender(() => {
-    destroy.onDestroy(startTracking({ trackInitial: false }))
-  })
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideRouter(routes),
+    provideSecratTracking({ trackInitial: false }),
+  ],
 }
 ```
 
 ### Vue
 
+Vue 3 alkalmazásban a plugint egyszer telepítsd. Nuxt vagy más SSR esetén a gyökérkomponensben a `useSecratTracking()` composable-t használd, mert az a böngészős mount után indul.
+
+```ts
+// main.ts
+import { createApp } from "vue"
+import { secratPlugin } from "secrat/vue"
+import App from "./App.vue"
+
+createApp(App).use(secratPlugin({ trackInitial: false })).mount("#app")
+```
+
 ```vue
 <script setup lang="ts">
-import { onMounted, onUnmounted } from "vue"
-import { startTracking } from "secrat/browser"
+import { useSecratTracking } from "secrat/vue"
 
-let stop: (() => void) | undefined
-onMounted(() => { stop = startTracking({ trackInitial: false }) })
-onUnmounted(() => stop?.())
+useSecratTracking({ trackInitial: false })
 </script>
 ```
 

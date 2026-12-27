@@ -7,7 +7,9 @@
     "traffic",
     "ai-agents",
     "bot-detection",
-    "registration"
+    "registration",
+    "angular",
+    "vue"
   ],
   "license": "MIT",
   "repository": {
@@ -26,6 +28,12 @@
     "*": {
       "browser": [
         "dist/browser.d.ts"
+      ],
+      "angular": [
+        "dist/angular.d.ts"
+      ],
+      "vue": [
+        "dist/vue.d.ts"
       ]
     }
   },
@@ -41,6 +49,8 @@
       }
     },
     "./browser": {
+      "types": "./dist/browser.d.ts",
+      "browser": "./dist/browser.js",
       "import": {
         "types": "./dist/browser.d.ts",
         "default": "./dist/browser.js"
@@ -48,7 +58,32 @@
       "require": {
         "types": "./dist/cjs/browser.d.ts",
         "default": "./dist/cjs/browser.js"
-      }
+      },
+      "default": "./dist/browser.js"
+    },
+    "./angular": {
+      "types": "./dist/angular.d.ts",
+      "import": {
+        "types": "./dist/angular.d.ts",
+        "default": "./dist/angular.js"
+      },
+      "require": {
+        "types": "./dist/cjs/angular.d.ts",
+        "default": "./dist/cjs/angular.js"
+      },
+      "default": "./dist/angular.js"
+    },
+    "./vue": {
+      "types": "./dist/vue.d.ts",
+      "import": {
+        "types": "./dist/vue.d.ts",
+        "default": "./dist/vue.js"
+      },
+      "require": {
+        "types": "./dist/cjs/vue.d.ts",
+        "default": "./dist/cjs/vue.js"
+      },
+      "default": "./dist/vue.js"
     }
   },
   "files": [
@@ -64,7 +99,21 @@
     "start": "npm run build && node demo/server.mjs",
     "prepack": "npm run build"
   },
+  "peerDependencies": {
+    "@angular/core": ">=20",
+    "vue": ">=3.5"
+  },
+  "peerDependenciesMeta": {
+    "@angular/core": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
+  },
   "devDependencies": {
-    "typescript": "5.9.3"
+    "@angular/core": "^20.2.0",
+    "typescript": "5.9.3",
+    "vue": "^3.5.0"
   }
 }

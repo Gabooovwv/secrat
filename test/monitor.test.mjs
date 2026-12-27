@@ -123,3 +123,12 @@ test("CommonJS consumers can load both exports", () => {
   assert.equal(require("secrat").createSecrat().report().traffic.total, 0);
   assert.equal(typeof require("secrat/browser").startTracking, "function");
 });
+
+test("Angular and Vue entry points export framework helpers", async () => {
+  const angular = await import("secrat/angular");
+  const vue = await import("secrat/vue");
+  assert.equal(typeof angular.provideSecratTracking, "function");
+  assert.equal(typeof vue.useSecratTracking, "function");
+  assert.equal(typeof vue.secratPlugin, "function");
+  assert.equal(typeof vue.secratPlugin().install, "function");
+});
