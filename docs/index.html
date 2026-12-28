@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Secrat · Traffic reporting and AI registration controls</title>
+  <meta name="description" content="First-party page views, login auditing, and AI registration controls on your own server.">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23143a33'/%3E%3Cpath d='M24 8H13L7 15h13M8 24h11l6-7H12' stroke='%23adf4bb' stroke-width='3' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body>
+  <header>
+    <div class="frame">
+      <a class="brand" href="./">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="#143a33"/>
+          <path d="M24 8H13L7 15h13M8 24h11l6-7H12" stroke="#adf4bb" stroke-width="3" fill="none" stroke-linejoin="round"/>
+        </svg>
+        <strong>secrat</strong>
+      </a>
+      <nav>
+        <a href="#demo">Demo</a>
+        <a href="#start">Start</a>
+        <a href="https://www.npmjs.com/package/secrat">npm</a>
+        <a class="keep" href="https://github.com/Gabooovwv/secrat">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero frame">
+      <p class="kicker">First-party monitoring</p>
+      <h1>See who visits, who signs in, and who tries to register.</h1>
+      <p class="lead">Secrat aggregates page views on your own server, logs login attempts, and checks the AI registration rule before an account is created. Detected AI agents are blocked from registering by default.</p>
+      <div class="hero-actions">
+        <a class="btn primary" href="#start">Install the package</a>
+        <a class="btn ghost" href="https://github.com/Gabooovwv/secrat#readme">Read the docs</a>
+      </div>
+      <div class="install">
+        <code id="install-cmd">npm install secrat</code>
+        <button type="button" id="copy-install">Copy</button>
+      </div>
+    </section>
+
+    <section class="shot frame" id="demo">
+      <figure>
+        <img src="./screenshot.png" width="1440" height="1080" alt="The Secrat demo dashboard with page views, login attempts, registration decisions, and an event log.">
+        <figcaption>The local demo after <code>npm start</code>. It measures real browser page views and lets you simulate AI, human, and bot traffic.</figcaption>
+      </figure>
+    </section>
+
+    <section class="frame grid">
+      <article class="card">
+        <h2>Traffic</h2>
+        <p>Count page views as AI, human, bot, or unknown. Server-side HTML routes catch clients that never run JavaScript.</p>
+      </article>
+      <article class="card">
+        <h2>Logins</h2>
+        <p>Record successful, failed, and unknown login attempts without storing passwords, tokens, or raw request headers.</p>
+      </article>
+      <article class="card">
+        <h2>Registration</h2>
+        <p>Block detected AI agents before an account is created. An administrator can lift that rule without changing the rest of authentication.</p>
+      </article>
+    </section>
+
+    <section class="block frame" id="start">
+      <h2>Run the demo</h2>
+      <p class="note">Node.js 18 or later. The demo listens only on your machine.</p>
+      <pre>git clone https://github.com/Gabooovwv/secrat.git
+cd secrat
+npm ci
+npm start</pre>
+      <p class="note" style="margin-top:14px">Open <code>http://127.0.0.1:4173</code>, try to register as an AI agent, then turn on AI registration and try again.</p>
+    </section>
+
+    <section class="block frame">
+      <h2>Add it to an app</h2>
+      <p class="note">Keep <code>secrat</code> on the server. In the browser, use <code>secrat/browser</code>, or the Angular and Vue entry points.</p>
+      <div class="steps">
+        <article class="step">
+          <span>01 Server</span>
+          <h3>Create one monitor</h3>
+          <p>Start a single <code>createSecrat()</code> instance and reuse it on collect, login, register, and HTML routes.</p>
+        </article>
+        <article class="step">
+          <span>02 Browser</span>
+          <h3>Track page views</h3>
+          <p>Call <code>startTracking()</code> once in the root layout. Angular 20+ and Vue 3 have dedicated helpers.</p>
+        </article>
+        <article class="step">
+          <span>03 Policy</span>
+          <h3>Check registration</h3>
+          <p>Run <code>checkRegistration()</code> before writing a new account. Classification is an estimate, not identity proof.</p>
+        </article>
+      </div>
+      <div class="chips">
+        <span>Express / Node</span>
+        <span>Next.js</span>
+        <span>React</span>
+        <span>Angular 20+</span>
+        <span>Vue 3</span>
+        <span>Plain JavaScript</span>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="frame meta">
+      <span>MIT licensed. Classification is an estimate.</span>
+      <span>
+        <a href="https://www.npmjs.com/package/secrat">npm</a>
+        ·
+        <a href="https://github.com/Gabooovwv/secrat">GitHub</a>
+      </span>
+    </div>
+  </footer>
+  <script>
+    const button = document.getElementById("copy-install")
+    const command = document.getElementById("install-cmd")
+
+    function fallbackCopy(text) {
+      const range = document.createRange()
+      range.selectNodeContents(command)
+      const selection = window.getSelection()
+      selection.removeAllRanges()
+      selection.addRange(range)
+      const copied = document.execCommand("copy")
+      selection.removeAllRanges()
+      if (!copied) {
+        selection.addRange(range)
+        throw new Error("copy unavailable")
+      }
+    }
+
+    button.addEventListener("click", async () => {
+      try {
+        if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(command.textContent)
+        else fallbackCopy(command.textContent)
+        button.textContent = "Copied"
+        setTimeout(() => { button.textContent = "Copy" }, 1400)
+      } catch {
+        try {
+          fallbackCopy(command.textContent)
+          button.textContent = "Copied"
+          setTimeout(() => { button.textContent = "Copy" }, 1400)
+        } catch {
+          button.textContent = "Copy manually"
+        }
+      }
+    })
+  </script>
+</body>
+</html>

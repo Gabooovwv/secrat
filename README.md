@@ -16,6 +16,8 @@ npm start
 
 Open the [local demo](http://127.0.0.1:4173). Choose an AI agent, try to register, turn on **AI registration**, and try again. Both decisions appear in the log. The demo measures real browser page views and simulates the other actions. It listens only on the local machine. The switch updates the demo server.
 
+The project site is at [gabooovwv.github.io/secrat](https://gabooovwv.github.io/secrat/). It includes a screenshot of the running demo.
+
 In the host application directory, install the package from npm.
 
 ```sh
