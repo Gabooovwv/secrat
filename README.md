@@ -315,6 +315,35 @@ Run checks in the host or an independent observer. After each check, call `monit
 
 `monitor.availabilityReport()` shows `status`, `lastCheckAt`, `lastResult`, `downSince`, `lastRecoveryAt` and cumulative `downtimeMs`. A service starts `missing`. A check older than `healthMaxGapMs` (default two minutes) is `stale`: downtime stops accruing at the limit, and an unobserved gap is not a confirmed recovery. To detect an outage of the application itself, run the monitor in a separate process that checks the application's health endpoint and records the results there.
 
+## 6. Security policies and alerts (1.4.0)
+
+Install the SDK with `npm install secrat@1.4.0`. For central reporting, upgrade the [self-hosted service](https://github.com/Gabooovwv/secrat/blob/v1.4.0/service/README.md#security-and-alerts) first. Startup creates the additional PostgreSQL table and indexes. Existing 1.3.0 clients can keep sending traffic.
+
+```ts
+import { createSecrat } from "secrat"
+
+const monitor = createSecrat({
+  // Omit both settings for local monitoring.
+  endpoint: process.env.SECRAT_ENDPOINT,
+  apiKey: process.env.SECRAT_API_KEY,
+  security: {
+    mode: "monitor",
+    loginFailures: { windowMs: 300_000, minSamples: 20, failureRate: 0.6 },
+    anomalies: { windowMs: 60_000, baselineWindows: 3, multiplier: 2, minCount: 10 },
+    agentRules: [{ agent: "GPTBot", action: "login", access: "deny" }],
+    alerts: {
+      onAlert: alert => { console.log(alert.state, alert.rule, alert.observed) },
+    },
+  },
+})
+```
+
+With the default `monitor` mode, review `monitor.securityReport()` and compare `allowed` with `wouldAllow` before opting into `"enforce"`. The existing AI registration block remains in effect. Risk scores are informational. Use `checkAccess` for custom handlers or the existing HTTP adapters to check access automatically. Call `await monitor.flush()` during shutdown to drain pending alert and event deliveries.
+
+When both credentials and `security` are configured, select **Security and alerts** in the project dashboard. PostgreSQL stores access decisions, alert transitions, delivery outcomes, audit entries and header checks. Set `security.forward: false` to keep security data local while forwarding traffic. Audit actor IDs are omitted by default. Rule evaluation, rate limits and detector windows run in each application process. See the [security guide](https://github.com/Gabooovwv/secrat/blob/v1.4.0/docs/security.md#central-dashboard-and-postgresql) for delivery guarantees and data handling.
+
+Run `node examples/alerts/demo.mjs` after building to see a simulated incident and recovery. The [notification examples](https://github.com/Gabooovwv/secrat/tree/v1.4.0/examples/alerts) cover email, Slack, Discord and Telegram.
+
 ## Detection limits
 
 `classify(request)` returns the `visitor`, `signal`, and optional `agent` fields without logging. The AI label applies to the agent that sent the request. A person who clicks a link from ChatGPT can still appear as human traffic in the browser.

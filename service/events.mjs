@@ -1,3 +1,4 @@
+import { securityReport } from "./security.mjs";
 import { agents } from "../dist/classify.js";
 import { counters } from "../dist/trends.js";
 import { digest } from "./accounts.mjs";
@@ -7,13 +8,18 @@ const common = ["id", "timestamp", "visitor", "signal", "agent", "type"];
 const visitors = ["human", "ai", "bot", "unknown"];
 const signals = ["user-agent", "signature-agent", "webdriver", "custom", "none"];
 
-function validEvent(event) {
-  if (!event || typeof event !== "object") return false;
-  const { id, timestamp, visitor, signal, agent, type, source, result } = event;
+function validEnvelope(event) {
+  if (!event || typeof event !== "object" || Array.isArray(event)) return false;
+  const { id, timestamp } = event;
   if (typeof id !== "string" || !/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(id)) return false;
   if (typeof timestamp !== "string" || timestamp.length !== 24 || !Number.isFinite(Date.parse(timestamp)) ||
       new Date(timestamp).toISOString() !== timestamp || Date.parse(timestamp) > Date.now() + 300_000 ||
       Date.parse(timestamp) < Date.UTC(1970, 0, 1)) return false;
+  return true;
+}
+
+function validEvent(event) {
+  const { visitor, signal, agent, type, source, result } = event;
   if (!visitors.includes(visitor) || !signals.includes(signal)) return false;
   if (agent !== undefined && (visitor !== "ai" || !agents.has(agent))) return false;
   const field = type === "pageview" ? "source" : "result";
@@ -26,9 +32,9 @@ function validEvent(event) {
   }
 }
 
-export function validBatch(body) {
+export function validBatch(body, validate = validEvent) {
   return Object.keys(body).length === 1 && Array.isArray(body.events) &&
-    body.events.length > 0 && body.events.length <= 50 && body.events.every(validEvent);
+    body.events.length > 0 && body.events.length <= 50 && body.events.every(e => validEnvelope(e) && validate(e));
 }
 
 // A single statement locks the key for the duration of the insert. The payload
@@ -99,5 +105,6 @@ export async function projectReport(db, owner, project) {
   return {
     traffic, logins, registrations, buckets, agents: [...byAgent.values()].sort((a, b) => b.views - a.views),
     events, lastEventAt: events[0]?.timestamp ?? null,
+    security: await securityReport(db, project, first),
   };
 }

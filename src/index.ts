@@ -4,9 +4,15 @@ import { count, counters, createTrends, type Period } from "./trends.js";
 import { createObservations, type ObservationOptions } from "./observations.js";
 import { createPerformance } from "./performance.js";
 import { createAvailability } from "./availability.js";
+import { createSecurity, type SecurityOptions, type SecurityReport, type AuditChange } from "./security.js";
+import { createPolicy, type SecurityAction } from "./policy.js";
 import { createForwarding } from "./forwarding.js";
 
 export { classify, type Classification, type RequestLike, type Visitor, type AgentPurpose } from "./classify.js";
+export type { SecurityOptions, SecurityReport, AuditChange, AuditRecord } from "./security.js";
+export type { AgentIdentity, SecurityAction, AccessDecision, AgentRule, RateLimit, RiskReason } from "./policy.js";
+export type { LoginFailureRule, AnomalyRule } from "./detection.js";
+export type { SecurityAlert, AlertOptions, AlertRule } from "./alerts.js";
 export type { Route } from "./http.js";
 export type { Period, AgentCounts } from "./trends.js";
 export type { HealthResult, ServiceAvailability } from "./availability.js";
@@ -21,6 +27,8 @@ type Action =
 export type SecratEvent = Readonly<Classification & { timestamp: string } & Action>;
 
 export interface SecratOptions extends ObservationOptions {
+  /** Optional, server-only policy evaluation, detection and alert delivery. */
+  security?: SecurityOptions;
   /** Server-only HTTPS origin (HTTP allowed on loopback). Omit both settings for local-only use. */
   endpoint?: string | undefined;
   /** Server-only project write key. Required with endpoint; never include it in client code. */
@@ -51,21 +59,23 @@ export function createSecrat(options: SecratOptions = {}) {
     throw new RangeError("historyLimit must be a non-negative integer");
   }
 
-  let allowAIRegistration = false;
-  function setAllowAIRegistration(value: boolean) {
-    if (typeof value !== "boolean") throw new TypeError("Expected a boolean policy");
-    allowAIRegistration = value;
-  }
-  setAllowAIRegistration(options.allowAIRegistration ?? false);
-
   const now = options.now ?? Date.now;
   const start = now();
+  const security = options.security === undefined ? undefined :
+    createSecurity(options.security, start, now, historyLimit, options.endpoint, options.apiKey);
+  let allowAIRegistration = options.allowAIRegistration ?? false;
+  if (typeof allowAIRegistration !== "boolean") throw new TypeError("Expected a boolean policy");
+  function setAllowAIRegistration(value: boolean, actorId = "system") {
+    if (typeof value !== "boolean") throw new TypeError("Expected a boolean policy");
+    if (value !== allowAIRegistration) security?.policyChanged(actorId);
+    allowAIRegistration = value;
+  }
   const startedAt = new Date(start).toISOString();
   const totals = counters();
   const { traffic, logins, registrations } = totals;
   const timeline = options.trends ? createTrends(start) : undefined;
   const { observations, recordError, countRoute, collectObservation } = createObservations(options);
-  const { enqueue, flush, deliveryReport } = createForwarding(options);
+  const { enqueue, flush: flushEvents, deliveryReport } = createForwarding(options);
   const history: SecratEvent[] = [];
   let cursor = 0;
   let deliveryErrors = 0;
@@ -87,7 +97,7 @@ export function createSecrat(options: SecratOptions = {}) {
     return timeline?.read(period, new Date(now())) ?? null;
   }
 
-  function identify(request: RequestLike): Classification {
+  function classifyRequest(request: RequestLike): Classification {
     const match = classify(request);
     if (match.visitor !== "ai" && isAI?.(request) === true) {
       return { visitor: "ai", signal: "custom" };
@@ -95,9 +105,19 @@ export function createSecrat(options: SecratOptions = {}) {
     return match;
   }
 
+  function identify(request: RequestLike): Classification {
+    const match = classifyRequest(request);
+    return security?.identify(request, match) ?? match;
+  }
+
   function emit(match: Classification, action: Action) {
     const date = new Date(now());
-    const event: SecratEvent = Object.freeze({ timestamp: date.toISOString(), ...match, ...action });
+    // Only the original classification fields belong in the v1 event stream.
+    const { visitor, signal, agent } = match;
+    const event: SecratEvent = Object.freeze({
+      timestamp: date.toISOString(), visitor, signal, ...(agent ? { agent } : {}), ...action,
+    });
+    security?.observe(event, date.getTime());
     count(totals, event);
     timeline?.record(date, event);
     if (historyLimit > 0) {
@@ -115,10 +135,13 @@ export function createSecrat(options: SecratOptions = {}) {
     }
   }
 
-  function page(request: RequestLike, label?: string) {
-    const match = identify(request);
+  function recordPage(request: RequestLike, label?: string, match = identify(request)) {
     countRoute(label);
     emit(match, { type: "pageview", source: "server" });
+  }
+
+  function page(request: RequestLike, label?: string) {
+    recordPage(request, label);
   }
 
   function collectBrowser(request: RequestLike): number {
@@ -127,7 +150,7 @@ export function createSecrat(options: SecratOptions = {}) {
     if (site && site !== "same-origin") return 403;
     const view = header(request, "x-secrat-view");
     if (view !== "page" && view !== "webdriver") return collectObservation(request, view);
-    let match = identify(request);
+    let match = classifyRequest(request);
     if (view === "webdriver" && match.visitor !== "ai") {
       match = { visitor: "bot", signal: "webdriver" };
     }
@@ -137,6 +160,10 @@ export function createSecrat(options: SecratOptions = {}) {
   }
 
   function recordLogin(request: RequestLike, result: LoginResult, accountId?: string) {
+    login(request, result, undefined, accountId);
+  }
+
+  function login(request: RequestLike, result: LoginResult, match?: Classification, accountId?: string) {
     if (result !== "success" && result !== "failure" && result !== "unknown") {
       throw new TypeError("Invalid login result");
     }
@@ -144,23 +171,43 @@ export function createSecrat(options: SecratOptions = {}) {
     if (typeof accountId === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(accountId)) {
       action.accountId = accountId;
     }
-    emit(identify(request), action);
+    emit(match ?? identify(request), action);
   }
 
-  /** Records a policy decision before any account creation side effects. */
+  let defaultPolicy: ReturnType<typeof createPolicy> | undefined;
+  /** Consume one access check. Registration checks also record the final decision. */
+  function checkAccess(request: RequestLike, action: SecurityAction, label?: string) {
+    const match: Classification = action === "collect" ? { visitor: "unknown", signal: "none" } : classifyRequest(request);
+    const decision = security
+      ? security.decide(request, match, action, label, allowAIRegistration)
+      : (defaultPolicy ??= createPolicy({}, start, 0)).decide(request, match, action, label, allowAIRegistration, now());
+    if (action === "registration") {
+      emit(decision, { type: "registration", result: decision.allowed ? "allowed" : "blocked" });
+    }
+    return decision;
+  }
+
   function checkRegistration(request: RequestLike): boolean {
-    const match = identify(request);
+    if (security) return checkAccess(request, "registration").allowed;
+    const match = classifyRequest(request);
     const allowed = match.visitor !== "ai" || allowAIRegistration;
     emit(match, { type: "registration", result: allowed ? "allowed" : "blocked" });
     return allowed;
   }
 
+  async function flush() {
+    await Promise.all([flushEvents(), security?.flush()]);
+  }
+
+  const guard = security ? { checkAccess, inspect: security.inspect, apiError: security.apiError } : undefined;
   return {
     page, recordLogin, checkRegistration, setAllowAIRegistration, report, events,
-    trends, observations, recordError, flush, deliveryReport,
-    ...createPerformance(identify, options.apiLabels ?? []),
+    trends, observations, recordError, flush, deliveryReport, checkAccess,
+    recordAudit: (change: AuditChange) => security?.recordAudit(change) ?? false,
+    securityReport: (): SecurityReport | null => security?.report() ?? null,
+    ...createPerformance(identify, options.apiLabels ?? [], guard),
     ...createAvailability(options.services ?? [], now, options.healthMaxGapMs),
-    ...adapters({ page, recordLogin, checkRegistration, collectBrowser }),
+    ...adapters({ page: recordPage, recordLogin: login, checkRegistration, collectBrowser }, guard),
   };
 }
 

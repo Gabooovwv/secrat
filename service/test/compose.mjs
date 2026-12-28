@@ -51,7 +51,8 @@ const sql = (run, statement) => run([...db, "psql", ...auth, "-v", "ON_ERROR_STO
 const snapshot = run => sql(run, `
   SELECT jsonb_agg(a ORDER BY id) FROM accounts a;
   SELECT jsonb_agg(p ORDER BY id) FROM projects p;
-  SELECT jsonb_agg(e ORDER BY project_id,id) FROM events e;`);
+  SELECT jsonb_agg(e ORDER BY project_id,id) FROM events e;
+  SELECT jsonb_agg(s ORDER BY project_id,id) FROM security_events s;`);
 const cached = ["up", "-d", "--wait", "--pull", "never", "--no-build"];
 
 let cookie = "";
@@ -85,19 +86,39 @@ try {
   assert.equal((await api("/health")).ok, true);
   await api("/api/login", admin);
   const first = await project("dashboard");
-  const monitor = createSecrat({ endpoint: first.endpoint, apiKey: first.apiKey });
+  const credentials = { endpoint: first.endpoint, apiKey: first.apiKey };
+  const loginFailures = { windowMs: 60_000, minSamples: 1, failureRate: 0.75 };
+  const alerts = { onAlert: () => {} };
+  const monitor = createSecrat({ ...credentials, apiLabels: ["products"], security: {
+    loginFailures, alerts, auditLimit: 5, headers: { products: { "X-Content-Type-Options": "nosniff" } },
+    agentRules: [{ action: "login", agent: "GPTBot", access: "deny" }],
+  } });
   const ai = { headers: { "user-agent": "GPTBot" } };
   monitor.page(ai);
   monitor.recordLogin(ai, "failure");
+  assert.equal(monitor.checkAccess(ai, "login").wouldAllow, false);
   assert.equal(monitor.checkRegistration(ai), false);
+  monitor.recordAudit({ actorId: "private_staff", action: "settings", outcome: "success" });
+  await monitor.measure("products", () => new Response(null))(new Request("https://example.test/"));
   await monitor.flush();
   assert.equal(monitor.deliveryReport().sent, 3);
-  assert.equal((await first.report()).events.length, 3);
-  console.log("PASS Fresh install, database health, login and SDK delivery");
+  const worker = createSecrat({ ...credentials, security: { loginFailures, alerts } });
+  worker.recordLogin(ai, "failure");
+  worker.recordLogin(ai, "success");
+  await worker.flush();
+  const original = await first.report();
+  assert.equal(original.events.length, 5);
+  assert.equal(original.security.openCount, 1);
+  assert.equal(original.security.totals.recovered, 1);
+  assert.equal(original.security.totals.headerIssues, 1);
+  assert.equal(original.security.totals.wouldDeny, 1);
+  assert.equal(original.security.delivery[0].sent, 3);
+  assert.doesNotMatch(JSON.stringify(original), /private_staff/);
+  console.log("PASS Fresh install, database health, login, traffic and security delivery");
 
   if (process.argv.includes("--examples")) {
     const { checkExamples } = await import("../../examples/test/browser.mjs");
-    await checkExamples(project, freePort);
+    await checkExamples(project, freePort, first.endpoint, admin);
   }
 
   const before = snapshot(source);
@@ -129,13 +150,17 @@ try {
   assert.ok(snapshot(fresh) === before, "Restored accounts, projects or events differ");
   await api("/api/projects", undefined, 401);
   await api("/api/login", admin);
-  assert.equal((await first.report()).events.length, 3);
-  const restored = createSecrat({ endpoint: env.SECRAT_ORIGIN, apiKey: first.apiKey });
+  const report = await first.report();
+  assert.equal(report.events.length, 5);
+  assert.deepEqual(report.security, original.security);
+  const restored = createSecrat({ endpoint: env.SECRAT_ORIGIN, apiKey: first.apiKey, security: {} });
   restored.page(ai);
+  restored.checkAccess(ai, "page");
   await restored.flush();
   assert.equal(restored.deliveryReport().sent, 1);
-  assert.equal((await first.report()).events.length, 4);
-  console.log("PASS Empty-volume restore, identical data, expired sessions, re-login and new events");
+  assert.equal((await first.report()).events.length, 6);
+  assert.equal((await first.report()).security.totals.checked, original.security.totals.checked + 1);
+  console.log("PASS Empty-volume restore, identical security records, expired sessions, re-login and new events");
 } finally {
   for (const name of used) stack(name)(["down", "--volumes"]);
   if (built) execFileSync("docker", ["image", "rm", image]);

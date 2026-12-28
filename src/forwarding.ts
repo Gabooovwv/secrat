@@ -7,7 +7,7 @@ const timeoutMs = 2_000;
 const backoffMs = [100, 200];
 const retryable = [408, 429, 500, 502, 503, 504];
 
-function destination(endpoint: string | undefined, apiKey: string | undefined) {
+function destination(endpoint: string | undefined, apiKey: string | undefined, path: string) {
   if (endpoint === undefined && apiKey === undefined) return;
   if (typeof window !== "undefined" || typeof document !== "undefined") {
     throw new TypeError("Secrat forwarding is server-only");
@@ -27,10 +27,10 @@ function destination(endpoint: string | undefined, apiKey: string | undefined) {
   const loopback = url.hostname === "localhost" || url.hostname === "[::1]" ||
     /^127(?:\.\d+){3}$/.test(url.hostname);
   if (url.protocol !== "https:" && !loopback) throw invalid;
-  return { url: `${url.origin}/v1/events`, apiKey };
+  return { url: `${url.origin}${path}`, apiKey };
 }
 
-function eventId(): string {
+export function eventId(): string {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
   const bytes = new Uint8Array(16);
   if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
@@ -77,8 +77,13 @@ async function post(url: string, apiKey: string, body: string) {
 }
 
 export function createForwarding({ endpoint, apiKey }: SecratOptions) {
-  const target = destination(endpoint, apiKey);
-  const queue: ReturnType<typeof wireEvent>[] = [];
+  return createQueue(endpoint, apiKey, "/v1/events", wireEvent);
+}
+
+export function createQueue<T>(endpoint: string | undefined, apiKey: string | undefined,
+  path: "/v1/events" | "/v1/security", serialize: (event: T) => object) {
+  const target = destination(endpoint, apiKey, path);
+  const queue: object[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let active: Promise<number> | undefined;
   let sent = 0, dropped = 0, errors = 0, retries = 0;
@@ -137,14 +142,14 @@ export function createForwarding({ endpoint, apiKey }: SecratOptions) {
     return active;
   }
 
-  function enqueue(event: SecratEvent) {
+  function enqueue(event: T) {
     if (!target) return;
     if (queue.length >= queueLimit) {
       dropped++;
       return;
     }
     try {
-      queue.push(wireEvent(event));
+      queue.push(serialize(event));
     } catch {
       errors++;
       dropped++;

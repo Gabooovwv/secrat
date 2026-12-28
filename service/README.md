@@ -29,9 +29,21 @@ The dashboard shows the current UTC hour and the preceding 23 hours, AI counts a
 
 For an existing app, follow the [SDK guide](../README.md#connect-a-domain-to-the-dashboard-130). To try a working integration from this checkout, follow the [example setup](../examples/README.md). Each app demonstrates direct and client-side page views, successful and failed logins, and allowed and blocked registration decisions. Only the app server forwards events. A production app on another machine needs a reachable HTTPS endpoint.
 
+## Security and alerts
+
+Security reporting requires the 1.4.0 SDK and service. Back up your database, then rebuild the service from this checkout with `docker compose up -d --build`. Startup adds the `security_events` table and indexes to the existing PostgreSQL database. The old traffic endpoint stays available. Add the [security configuration](../docs/security.md#central-dashboard-and-postgresql) to the application server with its existing project endpoint and key. You can try it with the [simulated incident](../examples/alerts/README.md#try-the-dashboard).
+
+Select **Security and alerts** next to **Traffic and access**. The project owner can review the following data.
+
+- **Open alerts** shows up to 50 unresolved incidents, with an all-time count. **Recent changes** shows the last 50 openings and recoveries. A matching recovery resolves only the incident from that producer, even if the opening arrives later.
+- **Access decisions** shows the last 50 checks with modes, risk scores and reasons. Blocked requests include both 403 and 429 results. Would block counts requests that monitor mode let through despite a rule.
+- **Audit log** shows the last 50 changes from the application. Actor IDs are hidden unless the sender opts in. **Notification delivery** shows callback and webhook results. **Response headers** groups checks by route and header, with the 100 most affected pairs shown first.
+
+Totals, delivery results and header checks cover the current UTC hour and the previous 23 hours. The dashboard reads persisted data. Configure policies, notification destinations and thresholds in the sending application. Each guarded request and each configured header check can add a record. Plan for storage growth and include `security_events` in your retention and backup procedures. There is no automatic expiration.
+
 ## Deployment and recovery
 
-The Compose port is bound to IPv4 loopback. For remote senders, place an HTTPS reverse proxy on the host, set `SECRAT_ORIGIN=https://monitor.example.com`, preserve the original `Host` header and forward to `http://127.0.0.1:4180`. Only `POST /v1/events` needs to be reachable by application servers. Restrict the dashboard and `/api/` to trusted users or a VPN. Rate-limit authentication and ingestion at the proxy. Do not log authorization headers, cookies or bodies. `/health` checks database connectivity. Sessions expire after 12 hours.
+The Compose port is bound to IPv4 loopback. For remote senders, place an HTTPS reverse proxy on the host, set `SECRAT_ORIGIN=https://monitor.example.com`, preserve the original `Host` header and forward to `http://127.0.0.1:4180`. Allow application servers to reach `POST /v1/events` and, for security reporting, `POST /v1/security`. Restrict the dashboard and `/api/` to trusted users or a VPN. Rate-limit authentication and ingestion at the proxy. Do not log authorization headers, cookies or bodies. `/health` checks database connectivity. Sessions expire after 12 hours.
 
 Before upgrading, back up the named volume's database and protect the backup as sensitive data:
 
@@ -62,7 +74,7 @@ npm run build
 npm --prefix service run test:docker
 ```
 
-The test builds the service, creates a fresh project and volume, checks health, submits SDK events and takes a PostgreSQL custom-format backup in memory. It recreates the containers with the same volume on an internal network using only cached images. It then restores the backup into a second empty volume, clears the restored sessions, compares accounts, projects and events, and verifies a fresh login and delivery with the original project key.
+The test builds the service, creates a fresh project and volume, checks health, submits SDK events and takes a PostgreSQL custom-format backup in memory. It recreates the containers with the same volume on an internal network using only cached images. It then restores the backup into a second empty volume, clears the restored sessions, compares accounts, projects, traffic, security records and the alert report, and verifies a fresh login and delivery to both streams with the original project key.
 
 The test generates temporary credentials, an independent project name and a free loopback port. It ignores the repository's `.env` and removes only its own containers, networks, volumes and test image tag. The [browser suite](../examples/README.md#automated-check) runs the same recovery test with events from all three examples.
 
@@ -73,6 +85,20 @@ The test generates temporary credentials, an independent project name and a free
 - Required: `id` (UUID v4), `timestamp` (UTC ISO with milliseconds since 1970, at most five minutes in the future), `visitor` (`human`, `ai`, `bot`, `unknown`), `signal` (`user-agent`, `signature-agent`, `webdriver`, `custom`, `none`) and `type`. Optional `agent` must be a known Secrat AI identifier and `visitor` must be `ai`.
 - `pageview` requires `source` (`server` or `browser`); `login` requires `result` (`success`, `failure`, `unknown`); `registration` requires `result` (`allowed`, `blocked`). No other fields are accepted.
 - `200` with `{ "accepted": n }` counts newly inserted rows. Duplicate `(project, id)` pairs are ignored, including during retries. Invalid batches are rejected as a whole. Errors include `400` invalid schema, `401` missing or revoked key, `404` unknown version, `413` oversized payload, `415` wrong media type and `503` storage unavailable.
+
+### Security events
+
+`POST /v1/security` uses the same authentication, batch envelope, size limits, timestamps, UUIDs, responses and retry semantics. The project key selects the project. Each event requires `id`, `timestamp`, `type` and the fields for its type below. The [validator](./security.mjs) rejects unknown fields and event types.
+
+| Type | Fields |
+| --- | --- |
+| `decision` | `mode`, `action`, `visitor`, `identity`, optional `agent`, `status`, `wouldAllow`, `retryAfter`, `score`, `reasons` |
+| `alert` | `incidentId` (UUID v4), `rule`, `state` (open or recovered), `observed`, `baseline`, `threshold`, `samples` |
+| `delivery` | `incidentId`, `state`, `channel`, `sent`, `attempts` |
+| `audit` | `action`, `outcome`, optional `actorId` |
+| `header` | `label`, `name`, `result` |
+
+Each stream deduplicates by project and event ID. A project can record each state once per incident ID and rule. Only authenticated project owners can read the `security` section of `GET /api/projects/{id}/report`. The ingest key provides write access only.
 
 ## Develop without Docker
 

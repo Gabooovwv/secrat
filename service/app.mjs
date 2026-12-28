@@ -1,3 +1,4 @@
+import { ingestSecurity, validSecurityEvent } from "./security.mjs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { createSession, credentials, digest, login, register, sessionAccount, token } from "./accounts.mjs";
@@ -80,15 +81,16 @@ export function createApp(db, { origin, registration = false }) {
         await db.query("SELECT 1");
         return send(200, { ok: true });
       }
-      if (path === "/v1/events" && post) {
+      if (post && (path === "/v1/events" || path === "/v1/security")) {
+        const security = path === "/v1/security";
         const key = /^Bearer (sk_[\w-]{43})$/.exec(req.headers.authorization ?? "")?.[1];
         if (!key) return fail(401, "Invalid project key");
         const body = await jsonBody(req, 32_768);
-        if (!validBatch(body)) return fail(400, "Expected 1–50 valid v1 events");
-        const result = await ingest(db, key, body.events);
+        if (!validBatch(body, security ? validSecurityEvent : undefined)) return fail(400, "Expected 1–50 valid v1 events");
+        const result = await (security ? ingestSecurity : ingest)(db, key, body.events);
         return result ? send(200, result) : fail(401, "Invalid project key");
       }
-      if (/^\/v\d+\//.test(path)) return fail(404, "Unsupported API route. Use POST /v1/events");
+      if (/^\/v\d+\//.test(path)) return fail(404, "Unsupported API route. Use POST /v1/events or /v1/security");
 
       // Trust only the explicitly configured dashboard host, not forwarded headers.
       if (req.headers.host !== url.host) return fail(403, "Unexpected dashboard host");

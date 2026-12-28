@@ -1,5 +1,5 @@
 import type { Classification, RequestLike } from "./classify.js";
-import type { NodeResponse } from "./http.js";
+import { rejection, rejectNode, inspectNode, type Guard, type NodeResponse } from "./http.js";
 
 const sampleLimit = 1000;
 
@@ -21,7 +21,7 @@ function statusClass(status: number) {
   return "5xx";
 }
 
-function start(stats: ReturnType<typeof counters>, ai: boolean) {
+function start(stats: ReturnType<typeof counters>, ai: boolean, guard?: Guard) {
   const started = performance.now();
   let recorded = false;
   return (outcome: keyof typeof stats.statusClasses) => {
@@ -32,6 +32,7 @@ function start(stats: ReturnType<typeof counters>, ai: boolean) {
     stats.requests++;
     stats.processingMs += ms;
     stats.statusClasses[outcome]++;
+    if (outcome !== "1xx" && outcome !== "2xx" && outcome !== "3xx") guard?.apiError();
     if (ai) {
       stats.ai.requests++;
       stats.ai.processingMs += ms;
@@ -39,7 +40,7 @@ function start(stats: ReturnType<typeof counters>, ai: boolean) {
   };
 }
 
-export function createPerformance(identify: (request: RequestLike) => Classification, labels: readonly string[]) {
+export function createPerformance(identify: (request: RequestLike) => Classification, labels: readonly string[], guard?: Guard) {
   if (!Array.isArray(labels)) throw new TypeError("apiLabels must be an array");
   if (labels.length > 100) throw new RangeError("Expected at most 100 API labels");
   const routes = new Map<string, ReturnType<typeof counters>>();
@@ -63,7 +64,9 @@ export function createPerformance(identify: (request: RequestLike) => Classifica
   ) {
     const stats = lookup(label);
     return async (request: R, ...args: A): Promise<Response> => {
-      const record = start(stats, identify(request).visitor === "ai");
+      const decision = guard?.checkAccess(request, "api", label);
+      if (decision && !decision.allowed) return rejection(decision);
+      const record = start(stats, (decision ?? identify(request)).visitor === "ai", guard);
       const { signal } = request;
       const abort = () => record("aborted");
       if (signal.aborted) abort();
@@ -71,6 +74,7 @@ export function createPerformance(identify: (request: RequestLike) => Classifica
       try {
         const response = await handler(request, ...args);
         record(statusClass(response.status));
+        if (!signal.aborted) guard?.inspect(label, name => response.headers.get(name));
         return response;
       } catch (error) {
         record("thrown");
@@ -84,7 +88,10 @@ export function createPerformance(identify: (request: RequestLike) => Classifica
   function measureMiddleware(label: string) {
     const stats = lookup(label);
     return (request: RequestLike, response: NodeResponse, next: () => void): void => {
-      const record = start(stats, identify(request).visitor === "ai");
+      const decision = guard?.checkAccess(request, "api", label);
+      if (decision && !decision.allowed) return rejectNode(response, decision);
+      inspectNode(guard, label, response);
+      const record = start(stats, (decision ?? identify(request)).visitor === "ai", guard);
       response.once("finish", () => record(statusClass(response.statusCode)));
       response.once("close", () => record("aborted"));
       try {

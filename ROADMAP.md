@@ -2,7 +2,7 @@
 
 Checked tasks are implemented. Unchecked items are proposed release targets. See the [README](./README.md) for the current API.
 
-Secrat 1.3.0 brings forward the [self-hosted service](./service/README.md) and server-side forwarding. The SDK still works locally without credentials.
+Secrat 1.4.0 adds security policies and alerts to the SDK and [self-hosted dashboard](./service/README.md#security-and-alerts). The SDK still works locally without credentials.
 
 ## Two ways to run the monitoring service
 
@@ -36,21 +36,24 @@ Both use the same `secrat` npm package and event format. The existing in-process
 
 Run the [Docker recovery test](./service/README.md#test-installation-and-recovery) with `npm --prefix service run test:docker` or include the [browser checks](./examples/README.md#automated-check) with `npm --prefix examples test` after building the SDK and examples.
 
-## Next — Security events, policies and alerts
+## 1.4.0 — Security events, policies and alerts
 
-- [ ] **SEC-01 — Detect unusual login failures.** Support configurable time windows, minimum sample size and failure thresholds. Test threshold crossing and recovery with a fake clock. Keep `unknown` outcomes separate from failures.
-- [ ] **SEC-02 — Detect traffic anomalies.** Compare traffic, AI activity and API errors with previous comparable windows. Show observed and baseline values. Suppress alerts when history is insufficient or the baseline is zero.
-- [ ] **SEC-03 — Explain risk decisions.** Return a bounded score with reason codes for enabled signals. Start new rules in monitor-only mode and record what would have happened. A score alone must not lock an account or change the existing registration default.
-- [ ] **SEC-04 — Add opt-in rate limits.** Allow separate budgets for collection, login, registration and application routes. Use bounded, expiring counters and host-provided keys. Test monitor-only mode, `429` responses with `Retry-After`, and recovery when the window expires.
-- [ ] **AI-02 — Distinguish asserted and verified identity.** Accept verification results only from a trusted server integration. Test that header matches and the existing `isAI` classification alone never produce a verified label.
-- [ ] **AI-03 — Configure agent access by action.** Support per-agent rules for public pages, API access, login and registration. Document precedence, unknown-agent behavior and monitor-only results. Preserve `allowAIRegistration` behavior when no new rules are configured.
-- [ ] **SEC-05 — Record administrative changes.** Log policy, role and settings changes with time, actor ID, action and outcome. Verify that secret values are omitted and browser submissions cannot generate audit records.
-- [ ] **SEC-06 — Monitor response headers.** Compare the application's own responses with configured security header requirements. Report missing or unexpected settings by route label without retaining full response headers.
-- [ ] **ALT-01 — Manage alert lifecycles.** Emit a single opening alert, suppress duplicates during a configurable cooldown and emit a recovery event. Test independent rules and verify delivery failures do not affect authentication.
-- [ ] **ALT-02 — Deliver alerts.** Add a callback and optional webhook with timeouts, bounded retries and delivery counters. Test against a local receiver and document the redacted payload.
-- [ ] **ALT-03 — Document notification integrations.** Provide tested examples for email, Slack, Discord and Telegram using the callback or webhook. Keep provider credentials in the host application.
+See the [security guide](./docs/security.md) and [notification examples](./examples/alerts/README.md). Run `npm test` and `node examples/alerts/demo.mjs` to verify local behavior. The [self-hosted dashboard](./service/README.md#security-and-alerts) uses the existing project owner permissions.
 
-## 1.4.0 — Storage, retention and export
+- [x] **SEC-01 — Detect unusual login failures.** Support configurable time windows, minimum sample size and failure thresholds. Test threshold crossing and recovery with a fake clock. Keep `unknown` outcomes separate from failures.
+- [x] **SEC-02 — Detect traffic anomalies.** Compare traffic, AI activity and API errors with previous comparable windows. Show observed and baseline values. Suppress alerts when history is insufficient or the baseline is zero.
+- [x] **SEC-03 — Explain risk decisions.** Return a bounded score with reason codes for enabled signals. Start new rules in monitor-only mode and record what would have happened. A score alone must not lock an account or change the existing registration default.
+- [x] **SEC-04 — Add opt-in rate limits.** Allow separate budgets for collection, login, registration and application routes. Use bounded, expiring counters and host-provided keys. Test monitor-only mode, `429` responses with `Retry-After`, and recovery when the window expires.
+- [x] **AI-02 — Distinguish asserted and verified identity.** Accept verification results only from a trusted server integration. Test that header matches and the existing `isAI` classification alone never produce a verified label.
+- [x] **AI-03 — Configure agent access by action.** Support per-agent rules for public pages, API access, login and registration. Document precedence, unknown-agent behavior and monitor-only results. Preserve `allowAIRegistration` behavior when no new rules are configured.
+- [x] **SEC-05 — Record administrative changes.** Log policy, role and settings changes with time, actor ID, action and outcome. Verify that secret values are omitted and browser submissions cannot generate audit records.
+- [x] **SEC-06 — Monitor response headers.** Compare the application's own responses with configured security header requirements. Report missing or unexpected settings by route label without retaining full response headers.
+- [x] **ALT-01 — Manage alert lifecycles.** Emit a single opening alert, suppress duplicates during a configurable cooldown and emit a recovery event. Test independent rules and verify delivery failures do not affect authentication.
+- [x] **ALT-02 — Deliver alerts.** Add a callback and optional webhook with timeouts, bounded retries and delivery counters. Test against a local receiver and document the redacted payload.
+- [x] **ALT-03 — Document notification integrations.** Provide tested examples for email, Slack, Discord and Telegram using the callback or webhook. Keep provider credentials in the host application.
+- [x] **SELF-05 — Store and display security events and alerts.** Persist project-scoped decisions, audit entries, header checks, incidents and notification outcomes in PostgreSQL. Verify retries, overlapping incidents, upgrades, isolated reports, backup and restore, and desktop and mobile layouts.
+
+## Planned — Storage, retention and export
 
 - [ ] **DATA-01 — Define the storage adapter contract.** Cover writes, time-range queries, deletion, shutdown and failure reporting. Run shared contract tests against the default memory adapter. Document how adapters differ from best-effort `onEvent` delivery.
 - [ ] **DATA-02 — Add optional SQLite storage.** Verify that data survives a restart and schema upgrades preserve existing events. Document setup for a single application instance.
@@ -67,7 +70,7 @@ Run the [Docker recovery test](./service/README.md#test-installation-and-recover
 - [ ] **UI-01 — Package the dashboard separately.** Prototype `secrat/dashboard` with Node and Fetch examples. Require host authorization for every admin route, including live updates and exports. Test denied access and confirm the core import loads no UI code.
 - [ ] **UI-02 — Build Overview and Live Traffic.** Show time filters, trends and live events. Verify reconnects do not duplicate events and distinguish empty, stale and unavailable data.
 - [ ] **UI-03 — Build AI Agents and Authentication.** Show agent purpose and verification status, login outcomes and registration decisions. Do not present an allowed registration as a created account.
-- [ ] **UI-04 — Build Security and Alerts.** Show risk reasons, audit history, monitor-only decisions, active alerts and recoveries. Verify read-only users cannot change rules.
+- [ ] **UI-04 — Bring Security and Alerts to the shared dashboard.** Reuse the self-hosted view from SELF-05 and verify read-only users cannot change rules when team permissions are introduced.
 - [ ] **UI-05 — Build Performance.** Display route latency, error rates, availability and Web Vitals for the selected period. Make missing measurements distinct from zero values.
 - [ ] **UI-06 — Build Settings.** Let authorized administrators preview and apply policy, alert and retention changes. Require confirmation for destructive actions and record changes in the audit log.
 - [ ] **UI-07 — Support multiple applications.** Scope reports, live events, settings and exports to authorized applications. Test isolation with two applications and users with different permissions.

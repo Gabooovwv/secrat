@@ -94,6 +94,7 @@ function authMode(create) {
 
 function signedOut(message = "") {
   stopPolling();
+  showReport("traffic");
   el("confirmation").close();
   clearSecret();
   projects = [];
@@ -368,6 +369,123 @@ function renderEvents() {
 }
 el("filter").onchange = renderEvents;
 
+function showReport(view) {
+  for (const name of ["traffic", "security"]) {
+    el(name + "-view").setAttribute("aria-pressed", String(name === view));
+    el(name + "-panel").hidden = name !== view;
+  }
+}
+el("traffic-view").onclick = () => showReport("traffic");
+el("security-view").onclick = () => showReport("security");
+
+const reasons = {
+  loginFailures: "Login failure rate", traffic: "Traffic spike", ai: "AI traffic spike", apiErrors: "API error spike",
+  agentDenied: "Agent rule", aiRegistration: "AI registration", rateExceeded: "Rate limit exceeded",
+  keyCapacity: "Rate limit capacity", invalidKey: "Invalid rate limit key",
+};
+const checkActions = { ...actions, api: "API", page: "Page", collect: "Collection" };
+const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 2 }).format;
+const timestamp = value => dateTime(value) + ":" + clock(value).slice(-2);
+const capitalize = value => value[0].toUpperCase() + value.slice(1);
+let security;
+
+function badge(label, color) {
+  const node = document.createElement("span");
+  node.className = "badge " + color;
+  node.textContent = label;
+  return node;
+}
+
+function detail(label, note) {
+  const small = document.createElement("small");
+  small.textContent = note;
+  const fragment = document.createDocumentFragment();
+  fragment.append(label, small);
+  return fragment;
+}
+
+function table(id, records, cells) {
+  const body = el(id);
+  const table = body.closest("table");
+  table.hidden = !records.length;
+  const labels = Array.from(table.tHead.rows[0].cells, cell => cell.textContent);
+  el("no-" + id).hidden = !!records.length;
+  body.replaceChildren(...records.map(record => {
+    const row = document.createElement("tr");
+    for (const [index, value] of cells(record).entries()) {
+      const cell = row.insertCell();
+      cell.dataset.label = labels[index];
+      cell.append(value);
+    }
+    return row;
+  }));
+}
+
+function renderAlerts() {
+  if (!security) return;
+  const filter = el("alert-filter").value;
+  const open = filter === "open";
+  text("alerts-caption", open ? "Up to 50 unresolved alerts, including older incidents" : "Latest 50 openings and recoveries");
+  text("no-alerts", open ? "No open alerts." : "No alerts received yet.");
+  table("alerts", security[filter], item => {
+    const format = item.rule === "loginFailures" ? percent : number;
+    const state = item.state === "recovered" ? badge("Recovered", "good") : badge(open ? "Open" : "Opened", "bad");
+    return [detail(reasons[item.rule], "#" + item.incidentId.slice(0, 8)), state, timestamp(item.timestamp),
+      format(item.observed), item.threshold === null ? "—" : format(item.threshold),
+      item.baseline === null ? "—" : number(item.baseline), number(item.samples)];
+  });
+}
+el("alert-filter").onchange = renderAlerts;
+
+function renderDecisions() {
+  if (!security) return;
+  const filter = el("decision-filter").value;
+  const result = d => d.status !== 200 ? "denied" : d.wouldAllow ? "allowed" : "would";
+  table("decisions", security.decisions.filter(d => !filter || result(d) === filter), d => {
+    const visitor = visitors[d.visitor];
+    const status = d.status === 429 ? badge("429 · Limited", "bad") : d.status === 403 ? badge("403 · Blocked", "bad") :
+      d.wouldAllow ? badge("Allowed", "good") : badge("Would block", "warn");
+    return [timestamp(d.timestamp), checkActions[d.action],
+      d.identity === "none" ? visitor : detail(d.agent || visitor, capitalize(d.identity)), capitalize(d.mode),
+      d.retryAfter ? detail(status, "Retry in " + number(d.retryAfter) + "s") : status,
+      number(d.score), d.reasons.map(key => reasons[key]).join(" · ") || "—"];
+  });
+}
+el("decision-filter").onchange = renderDecisions;
+
+function renderSecurity(data) {
+  security = data;
+  el("alert-count").hidden = !data?.openCount;
+  text("alert-count", data?.openCount ? number(data.openCount) + " open" : "");
+  el("security-empty").hidden = !!data?.lastEventAt;
+  el("security-data").hidden = !data?.lastEventAt;
+  if (!data?.lastEventAt) {
+    for (const node of document.querySelectorAll("#security-data tbody, #security-data strong, #security-data b, #security-updated")) {
+      node.replaceChildren();
+    }
+    return;
+  }
+  const { totals, delivery } = data;
+  text("open-count", number(data.openCount));
+  el("open-count").classList.toggle("attention", data.openCount > 0);
+  text("recoveries", number(totals.recovered));
+  text("dropped", number(delivery.reduce((sum, item) => sum + item.dropped, 0)));
+  text("checked", number(totals.checked));
+  text("denied", number(totals.denied));
+  text("would-deny", number(totals.wouldDeny));
+  text("risk", totals.peakScore === null ? "—" : number(totals.peakScore) + " / 100");
+  text("limited", number(totals.limited));
+  text("header-issues", number(totals.headerIssues));
+  renderAlerts();
+  renderDecisions();
+  table("audit", data.audit, a => [timestamp(a.timestamp), capitalize(a.action), a.actorId ?? "Hidden",
+    badge(capitalize(a.outcome), a.outcome === "success" ? "good" : "bad")]);
+  table("delivery", delivery, d => [capitalize(d.channel), number(d.sent), number(d.retries), number(d.dropped)]);
+  table("headers", data.headers, h => [h.label, h.name, number(h.checked), number(h.missing), number(h.unexpected)]);
+  text("security-updated", "Last security event " + timestamp(data.lastEventAt) +
+    " UTC · Your application controls security rules and sends notifications.");
+}
+
 function stopPolling() {
   ++revision;
   clearTimeout(timer);
@@ -375,6 +493,9 @@ function stopPolling() {
   events = [];
   selectedStart = undefined;
   for (const id of ["events", "agents", "buckets"]) el(id).replaceChildren();
+  el("alert-filter").value = "open";
+  el("decision-filter").value = "";
+  renderSecurity(null);
 }
 
 async function refresh() {
@@ -393,6 +514,7 @@ async function refresh() {
     renderAgents(report.agents);
     events = report.events;
     renderEvents();
+    renderSecurity(report.security);
     text("last-event", report.lastEventAt ? `Last event: ${dateTime(report.lastEventAt)} UTC` : "Waiting for the first event");
     text("report-message", "");
     el("report").hidden = false;

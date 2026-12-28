@@ -2,6 +2,8 @@
 
 Three small apps demonstrate the same flow with [Next.js](./next), [Angular](./angular) and [Vue](./vue). They run on loopback. A direct HTML visit produces a server event, and each client-side navigation produces a browser event. Only the server sends data to the monitoring service.
 
+For a server-only example with a simulated incident, recovery and notification callbacks, see [Security alerts](./alerts/README.md).
+
 ## Install from this checkout
 
 Use Node.js 22.12 or later and npm 10 or later. Run these commands from the **repository root**.
@@ -13,7 +15,7 @@ npm ci --prefix examples
 npm --prefix examples run build
 ```
 
-The example workspaces install a packaged copy of the local SDK using `file:` and `install-links=true`. No published 1.3.0 package is required. After editing the SDK, repeat the build, example install and example build to refresh that copy.
+The example workspaces install a packaged copy of the local SDK using `file:` and `install-links=true`. The examples work without downloading Secrat from npm. After editing the SDK, repeat the build, example install and example build to refresh that copy.
 
 ## Connect a project
 
@@ -49,4 +51,4 @@ Next.js uses the [proxy](./next/proxy.js), [browser tracker](./next/app/tracker.
 
 After building, start Docker and run `npm --prefix examples test`. This requires Docker Compose v2 with `--wait` and a locally installed Google Chrome, or a Chromium executable specified via `CHROME_PATH`. The test uses an isolated browser, test credentials and temporary Compose projects. No manual configuration or existing dashboard is required.
 
-The test exercises the three apps on temporary ports, checks navigation and authentication counts in separate project reports, checks browser requests and loaded assets for the project key, and runs the [Docker recovery test](../service/README.md#test-installation-and-recovery). It removes its temporary containers, volumes and image tag on completion.
+The test exercises the three apps on temporary ports, checks navigation and authentication counts in separate project reports, checks browser requests and loaded assets for the project key, and runs the [Docker recovery test](../service/README.md#test-installation-and-recovery). It also opens the central security dashboard with test data, checks desktop and mobile layouts, keyboard navigation, filtering, project switches, connection recovery and logout. It removes its temporary containers, volumes and image tag on completion.

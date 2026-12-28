@@ -121,7 +121,7 @@
       <div class="row title">
         <div>
           <h1 id="project-name" tabindex="-1"></h1>
-          <p>Traffic and access · Last 24 UTC hours, including the current hour</p>
+          <p>Totals for the last 24 UTC hours, including the current hour</p>
         </div>
         <div class="freshness">
           <span id="status" role="status"></span>
@@ -130,6 +130,13 @@
       </div>
       <p id="report-message" role="status"></p>
       <div id="report" hidden>
+        <div class="row sections" role="group" aria-label="Project report">
+          <button id="traffic-view" aria-controls="traffic-panel" aria-pressed="true">Traffic and access</button>
+          <button id="security-view" aria-controls="security-panel" aria-pressed="false">Security and alerts
+            <span class="badge bad" id="alert-count" hidden></span>
+          </button>
+        </div>
+        <div class="panel" id="traffic-panel">
         <div class="overview">
           <section class="card">
             <h2>Page views</h2>
@@ -215,6 +222,118 @@
           </div>
         </section>
         <footer>Visitor classifications are estimates. Login and registration totals include unsuccessful attempts.</footer>
+        </div>
+        <div class="panel" id="security-panel" hidden>
+          <section class="card" id="security-empty">
+            <h2>No security events yet</h2>
+            <p>Use this project’s endpoint and API key on your server. Enable <code>security: { mode: "monitor" }</code>
+              in createSecrat and use a guarded route or call checkAccess. Configure loginFailures or anomalies to receive alerts.</p>
+          </section>
+          <div class="panel" id="security-data" hidden>
+            <div class="overview">
+              <section class="card">
+                <h2>Open alerts · All time</h2>
+                <strong id="open-count"></strong>
+                <div class="metrics">
+                  <span>Recoveries · 24h <b id="recoveries"></b></span>
+                  <span>Notifications dropped · 24h <b id="dropped"></b></span>
+                </div>
+              </section>
+              <section class="card">
+                <h2>Access checks · 24h</h2>
+                <strong id="checked"></strong>
+                <div class="metrics">
+                  <span>Blocked <b id="denied"></b></span>
+                  <span>Would block <b id="would-deny"></b></span>
+                </div>
+              </section>
+              <section class="card">
+                <h2>Peak risk score · 24h</h2>
+                <strong id="risk"></strong>
+                <div class="metrics">
+                  <span>Rate limited <b id="limited"></b></span>
+                  <span>Header issues <b id="header-issues"></b></span>
+                </div>
+              </section>
+            </div>
+
+            <section class="card log">
+              <div class="row heading">
+                <div>
+                  <h2>Alerts</h2>
+                  <p id="alerts-caption"></p>
+                </div>
+                <select id="alert-filter" aria-label="Filter alerts">
+                  <option value="open">Open alerts</option>
+                  <option value="alerts">Recent changes</option>
+                </select>
+              </div>
+              <div class="scroll" tabindex="0" role="region" aria-label="Alerts">
+                <table aria-label="Alert transitions, newest first">
+                  <thead><tr><th>Rule</th><th>State</th><th>Time (UTC)</th><th>Observed</th><th>Threshold</th><th>Baseline</th><th>Samples</th></tr></thead>
+                  <tbody id="alerts"></tbody>
+                </table>
+                <p class="empty" id="no-alerts"></p>
+              </div>
+            </section>
+
+            <section class="card log">
+              <div class="row heading">
+                <div>
+                  <h2>Access decisions</h2>
+                  <p>Latest 50 checks · “Would block” means the request was allowed in monitor mode.</p>
+                </div>
+                <select id="decision-filter" aria-label="Filter access decisions">
+                  <option value="">All decisions</option>
+                  <option value="denied">Blocked</option>
+                  <option value="would">Would block</option>
+                  <option value="allowed">Allowed</option>
+                </select>
+              </div>
+              <div class="scroll" tabindex="0" role="region" aria-label="Access decisions">
+                <table aria-label="Access decisions, newest first">
+                  <thead><tr><th>Time (UTC)</th><th>Action</th><th>Visitor</th><th>Mode</th><th>Result</th><th>Score</th><th>Reasons</th></tr></thead>
+                  <tbody id="decisions"></tbody>
+                </table>
+                <p class="empty" id="no-decisions">No matching decisions.</p>
+              </div>
+            </section>
+
+            <div class="details">
+              <section class="card log">
+                <div class="heading"><h2>Audit log</h2><p>Latest 50 administrative changes</p></div>
+                <div class="scroll" tabindex="0" role="region" aria-label="Audit log">
+                  <table aria-label="Audit log, newest first">
+                    <thead><tr><th>Time (UTC)</th><th>Action</th><th>Actor ID</th><th>Outcome</th></tr></thead>
+                    <tbody id="audit"></tbody>
+                  </table>
+                  <p class="empty" id="no-audit">No audit records received.</p>
+                </div>
+              </section>
+              <section class="card log">
+                <div class="heading"><h2>Notification delivery</h2><p>Last 24 UTC hours</p></div>
+                <div class="scroll" tabindex="0" role="region" aria-label="Notification delivery">
+                  <table aria-label="Delivery totals by channel">
+                    <thead><tr><th>Channel</th><th>Sent</th><th>Retries</th><th>Dropped</th></tr></thead>
+                    <tbody id="delivery"></tbody>
+                  </table>
+                  <p class="empty" id="no-delivery">No delivery results in this window.</p>
+                </div>
+              </section>
+            </div>
+            <section class="card log">
+              <div class="heading"><h2>Response headers</h2><p>Last 24 UTC hours · Up to 100 checks by route and header, most issues first</p></div>
+              <div class="scroll" tabindex="0" role="region" aria-label="Response headers">
+                <table aria-label="Response header checks">
+                  <thead><tr><th>Route</th><th>Header</th><th>Checked</th><th>Missing</th><th>Unexpected</th></tr></thead>
+                  <tbody id="headers"></tbody>
+                </table>
+                <p class="empty" id="no-headers">No header checks in this window.</p>
+              </div>
+            </section>
+            <footer id="security-updated"></footer>
+          </div>
+        </div>
       </div>
     </div>
   </main>
