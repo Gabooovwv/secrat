@@ -1,12 +1,12 @@
 import { startTracking } from "/browser.js";
 
 const el = id => document.getElementById(id);
-const clock = new Intl.DateTimeFormat("hu-HU", { timeStyle: "medium" });
-const visitors = { human: "Ember", ai: "AI", bot: "Egyéb bot", unknown: "Ismeretlen" };
-const actions = { pageview: "Oldalmegtekintés", login: "Belépés", registration: "Regisztráció" };
+const clock = new Intl.DateTimeFormat("en-US", { timeStyle: "medium" });
+const visitors = { human: "Human", ai: "AI", bot: "Other bot", unknown: "Unknown" };
+const actions = { pageview: "Page view", login: "Login", registration: "Registration" };
 const results = {
-  success: "Sikeres", failure: "Sikertelen", unknown: "Ismeretlen",
-  allowed: "Engedélyezve", blocked: "Elutasítva",
+  success: "Successful", failure: "Failed", unknown: "Unknown",
+  allowed: "Allowed", blocked: "Blocked",
 };
 let events = [];
 
@@ -41,7 +41,7 @@ function renderEvents() {
 
 function render(report) {
   const { traffic, logins, registrations, allowAIRegistration } = report;
-  el("since").textContent = "Mérés kezdete " + clock.format(new Date(report.startedAt));
+  el("since").textContent = "Measuring since " + clock.format(new Date(report.startedAt));
   el("views").textContent = traffic.total;
   for (const visitor of Object.keys(visitors)) {
     el(visitor).textContent = traffic[visitor];
@@ -57,15 +57,15 @@ function render(report) {
   el("policy").checked = allowAIRegistration;
   el("policy").disabled = false;
   el("decision").textContent = allowAIRegistration
-    ? "A felismert AI-ügynökök regisztrálhatnak."
-    : "A szerver elutasítja a felismert AI-ügynökök regisztrációját.";
+    ? "Detected AI agents can register."
+    : "The server rejects registration from detected AI agents.";
   events = report.events;
   renderEvents();
 }
 
 function connection(online) {
   el("status").className = online ? "live" : "offline";
-  el("status").textContent = online ? "Élő adatok" : "Nincs kapcsolat";
+  el("status").textContent = online ? "Live data" : "No connection";
 }
 
 let revision = 0;
@@ -96,11 +96,11 @@ async function submit(path) {
     if (!response.ok && !blocked) throw new Error();
     el("feedback").className = blocked ? "bad" : "";
     el("feedback").textContent = registration
-      ? (blocked ? "A szerver elutasította a kérést (403)." : "A szerver engedélyezte a kérést.")
-      : (path.startsWith("/policy/") ? "A szabály módosítva." : "Az esemény bekerült a naplóba.");
+      ? (blocked ? "The server rejected the request (403)." : "The server allowed the request.")
+      : (path.startsWith("/policy/") ? "The rule was updated." : "The event was added to the log.");
     if (path.startsWith("/simulate/")) el("filter").value = "";
   } catch {
-    el("feedback").textContent = "A művelet nem sikerült.";
+    el("feedback").textContent = "The action failed.";
   } finally {
     await refresh();
   }
