@@ -20,7 +20,7 @@ Open the [local demo](http://127.0.0.1:4173). Choose an AI agent, try to registe
 
 For a populated chart, run `SECRAT_SAMPLE=1 npm start` on macOS or Linux. The demo replays 24 hourly samples before accepting live events. Change the period or select a bar with the mouse or arrow keys. Agent totals cover the whole displayed window, not just the selected bar. Without the flag the monitor starts empty.
 
-The project site is at [gabooovwv.github.io/secrat](https://gabooovwv.github.io/secrat/). It includes a screenshot of the running demo.
+Explore [traffic and security reports](https://gabooovwv.github.io/secrat/#dashboard) from the self-hosted dashboard with sample data.
 
 In the host application directory, install the package from npm.
 

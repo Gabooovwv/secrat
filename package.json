@@ -97,6 +97,8 @@
     "build": "tsc && tsc --module commonjs --outDir dist/cjs && node scripts/cjs.mjs",
     "test": "npm run build && node --test test/*.test.mjs",
     "start": "npm run build && node demo/server.mjs",
+    "pages:refresh": "node examples/pages.mjs --refresh",
+    "pages:check": "node examples/pages.mjs",
     "prepack": "npm run build"
   },
   "peerDependencies": {

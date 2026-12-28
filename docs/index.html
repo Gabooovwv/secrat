@@ -3,152 +3,177 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Secrat · Traffic reporting and AI registration controls</title>
-  <meta name="description" content="First-party page views, login auditing, and AI registration controls on your own server.">
+  <title>Secrat · AI traffic, access policies and security alerts for Node.js</title>
+  <meta name="description" content="See which AI agents visit your app, test access rules and get alerts for unusual activity. Use the Node.js SDK locally or host the dashboard with PostgreSQL.">
+  <link rel="canonical" href="https://gabooovwv.github.io/secrat/">
+  <meta property="og:title" content="Secrat · Traffic and security for Node.js">
+  <meta property="og:description" content="Explore traffic and security reports, monitor login failures and test rules before enforcing them.">
+  <meta property="og:image" content="https://gabooovwv.github.io/secrat/screenshot.png">
   <link rel="stylesheet" href="./styles.css">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23143a33'/%3E%3Cpath d='M24 8H13L7 15h13M8 24h11l6-7H12' stroke='%23adf4bb' stroke-width='3' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <script defer src="./site.js"></script>
 </head>
 <body>
+  <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></symbol>
+    <symbol id="chart" viewBox="0 0 24 24"><path d="M3 3v18h18M8 15v-4m5 4V5m5 10V8"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5zM9 12l2 2 4-5"/></symbol>
+    <symbol id="bell" viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0c0 3 1 5 2 7H3c1-2 2-4 2-7m5 10q2 3 4 0M12 2v1"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M4 16q-1 0-1-2V6q0-3 3-3h8q2 0 2 1"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  </svg>
   <header>
-    <div class="frame">
-      <a class="brand" href="./">
+    <div class="frame row">
+      <a class="brand row" href="./" aria-label="Secrat home">
         <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
           <rect width="32" height="32" rx="9" fill="#143a33"/>
           <path d="M24 8H13L7 15h13M8 24h11l6-7H12" stroke="#adf4bb" stroke-width="3" fill="none" stroke-linejoin="round"/>
-        </svg>
-        <strong>secrat</strong>
+        </svg>secrat
       </a>
-      <nav>
-        <a href="#demo">Demo</a>
-        <a href="#start">Start</a>
-        <a href="https://www.npmjs.com/package/secrat">npm</a>
-        <a class="keep" href="https://github.com/Gabooovwv/secrat">GitHub</a>
+      <nav class="row" aria-label="Main">
+        <a class="wide" href="#dashboard">Dashboard</a>
+        <a class="wide" href="#start">Quickstart</a>
+        <a href="https://github.com/Gabooovwv/secrat#readme">Docs <svg><use href="#out"/></svg></a>
+        <a class="github" href="https://github.com/Gabooovwv/secrat">GitHub <svg><use href="#out"/></svg></a>
       </nav>
     </div>
   </header>
 
   <main>
-    <section class="hero frame">
-      <p class="kicker">First-party monitoring</p>
-      <h1>See who visits, who signs in, and who tries to register.</h1>
-      <p class="lead">Secrat aggregates page views on your own server, logs login attempts, and checks the AI registration rule before an account is created. Detected AI agents are blocked from registering by default.</p>
-      <div class="hero-actions">
-        <a class="btn primary" href="#start">Install the package</a>
-        <a class="btn ghost" href="https://github.com/Gabooovwv/secrat#readme">Read the docs</a>
+    <section class="hero">
+      <svg class="signal" viewBox="0 0 1440 410" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M-5 268H62l54-54h68l37 37h89l83 83h150M1445 211h-85l-63 63h-72l-31-31h-80l-96 96H903"/>
+        <path class="second" d="M-5 166h49l56 56h54l88 88h85l66 66h90M1445 315h-69l-44-44h-72l-56 56h-98l-50 50H932"/>
+        <g><circle cx="116" cy="214" r="5"/><circle cx="221" cy="251" r="5"/><circle cx="1360" cy="211" r="5"/><circle cx="1225" cy="274" r="5"/></g>
+        <g class="second"><circle cx="154" cy="222" r="4"/><circle cx="1332" cy="271" r="4"/></g>
+      </svg>
+      <div class="frame">
+        <a class="release" href="https://github.com/Gabooovwv/secrat/blob/main/ROADMAP.md">
+          <b id="version">v1.4.0</b> <span id="release-title">Security events, policies and alerts</span>
+          <svg><use href="#arrow"/></svg>
+        </a>
+        <h1>See who visits. <em>Set the rules.</em></h1>
+        <p>Track human and AI traffic, spot unusual login activity and test access policies before you enforce them. Run Secrat on your own Node.js server.</p>
+        <div class="actions row">
+          <a class="primary" href="#start">Get started <svg><use href="#arrow"/></svg></a>
+          <div class="install row">
+            <code id="install-cmd">npm install secrat</code>
+            <button type="button" aria-label="Copy install command" title="Copy install command" data-copy="install-cmd">
+              <svg><use href="#copy"/></svg>
+            </button>
+          </div>
+        </div>
+        <span class="sr" id="copy-status" role="status"></span>
       </div>
-      <div class="install">
-        <code id="install-cmd">npm install secrat</code>
-        <button type="button" id="copy-install">Copy</button>
+    </section>
+
+    <section class="frame" id="dashboard" aria-label="Self-hosted dashboard preview">
+      <div class="preview">
+        <div class="preview-head row">
+          <div class="switch row" role="group" aria-label="Dashboard view">
+            <button type="button" aria-pressed="true" aria-controls="traffic"><svg><use href="#chart"/></svg>Traffic and access</button>
+            <button type="button" aria-pressed="false" aria-controls="security"><svg><use href="#shield"/></svg>Security and alerts</button>
+          </div>
+          <span class="sample">Sample data · 24 hours</span>
+        </div>
+        <figure id="traffic">
+          <picture>
+            <source media="(max-width: 700px)" srcset="./screenshot-mobile.png" width="736" height="1198">
+            <img src="./screenshot.png" width="2240" height="1026" alt="Traffic dashboard with page views by visitor type, hourly trends, login outcomes, registration decisions and AI agent activity.">
+          </picture>
+        </figure>
+        <figure id="security" hidden>
+          <picture>
+            <source media="(max-width: 700px)" srcset="./alerts-mobile.png" width="736" height="1350">
+            <img src="./alerts.png" width="2240" height="1010" alt="Security dashboard with one open login failure alert, a recovered AI traffic spike, blocked requests and risk scores.">
+          </picture>
+        </figure>
+      </div>
+      <div class="caption row">
+        <p>Self-hosted dashboard</p>
+        <a href="https://github.com/Gabooovwv/secrat/tree/main/service">Set up with Docker <svg><use href="#out"/></svg></a>
       </div>
     </section>
 
-    <section class="shot frame" id="demo">
-      <figure>
-        <img src="./screenshot.png" width="1440" height="1080" alt="Secrat demo showing hourly traffic by visitor type, AI activity by agent, login attempts and registration decisions.">
-        <figcaption>Run <code>SECRAT_SAMPLE=1 npm start</code> on macOS or Linux to explore 24 hours of sample traffic alongside live events. Use <code>npm start</code> for an empty history.</figcaption>
-      </figure>
+    <section class="features frame" aria-label="What Secrat monitors">
+      <article>
+        <svg><use href="#chart"/></svg>
+        <h2>Understand AI traffic</h2>
+        <p>See which agents visit your site and how often they try to sign in or register. Distinguish agents that identify themselves from those your server verifies.</p>
+        <a href="https://github.com/Gabooovwv/secrat#4-reporting-and-data-handling">Traffic reports <svg><use href="#out"/></svg></a>
+      </article>
+      <article>
+        <svg><use href="#shield"/></svg>
+        <h2>Preview access rules</h2>
+        <p>Review which requests a rate limit or agent rule would block in monitor mode. Each decision shows its risk score and the reasons behind it.</p>
+        <a href="https://github.com/Gabooovwv/secrat/blob/main/docs/security.md">Policy guide <svg><use href="#out"/></svg></a>
+      </article>
+      <article>
+        <svg><use href="#bell"/></svg>
+        <h2>Follow an incident</h2>
+        <p>Get a callback or webhook when login failures, traffic or API errors cross your thresholds. Receive a recovery notice when the condition clears.</p>
+        <a href="https://github.com/Gabooovwv/secrat/tree/main/examples/alerts">Notification examples <svg><use href="#out"/></svg></a>
+      </article>
     </section>
 
-    <section class="frame grid">
-      <article class="card">
-        <h2>Traffic</h2>
-        <p>Compare hourly, daily, weekly and monthly page views. See which AI agents visited and how often they tried to sign in or register.</p>
-      </article>
-      <article class="card">
-        <h2>Logins</h2>
-        <p>Record successful, failed, and unknown login attempts without storing passwords, tokens, or raw request headers.</p>
-      </article>
-      <article class="card">
-        <h2>Registration</h2>
-        <p>Block detected AI agents before an account is created. An administrator can lift that rule without changing the rest of authentication.</p>
-      </article>
-    </section>
+    <section class="quickstart frame" id="start">
+      <div>
+        <p class="label">Quickstart</p>
+        <h2>Start on your server.</h2>
+        <p>Use the SDK in memory, or connect it to the self-hosted dashboard to keep traffic and security events in PostgreSQL.</p>
+        <p>Detected AI agents are blocked from registering by default. Keep your existing authentication checks in place.</p>
+        <a href="https://github.com/Gabooovwv/secrat/tree/main/examples">Next.js, Angular and Vue examples <svg><use href="#out"/></svg></a>
+      </div>
+      <div class="snippets">
+        <div class="row">
+          <div class="switch row" role="group" aria-label="Setup instructions">
+            <button type="button" aria-pressed="true" aria-controls="sdk">Node.js</button>
+            <button type="button" aria-pressed="false" aria-controls="docker">Docker</button>
+            <button type="button" aria-pressed="false" aria-controls="demo">Local demo</button>
+          </div>
+          <button type="button" data-copy="sdk-code" aria-label="Copy code" title="Copy code"><svg><use href="#copy"/></svg></button>
+        </div>
+        <div id="sdk">
+          <pre><code id="sdk-code"><span>import</span> { createSecrat } <span>from</span> <b>"secrat"</b>
 
-    <section class="block frame" id="start">
-      <h2>Run the demo</h2>
-      <p class="note">Node.js 18 or later. The demo listens only on your machine.</p>
-      <pre>git clone https://github.com/Gabooovwv/secrat.git
+<span>const</span> monitor = createSecrat({
+  security: {
+    mode: <b>"monitor"</b>,
+    loginFailures: {
+      windowMs: 300_000,
+      minSamples: 20,
+      failureRate: 0.6,
+    },
+  },
+})</code></pre>
+          <p>Run <code>npm install secrat</code> first. Reuse this instance in your <a href="https://github.com/Gabooovwv/secrat#1-server">server routes</a>.</p>
+        </div>
+        <div id="docker" hidden>
+          <pre><code id="docker-code">git clone https://github.com/Gabooovwv/secrat.git
+cd secrat
+cp .env.example .env
+<span># Set database and admin credentials</span>
+<span># in .env before continuing.</span>
+docker compose up -d --build</code></pre>
+          <p>Open <code>http://127.0.0.1:4180</code>, create a project and generate an API key. Keep it on your application server. <a href="https://github.com/Gabooovwv/secrat/tree/main/service">Setup guide</a></p>
+        </div>
+        <div id="demo" hidden>
+          <pre><code id="demo-code">git clone https://github.com/Gabooovwv/secrat.git
 cd secrat
 npm ci
-npm start</pre>
-      <p class="note" style="margin-top:14px">Open <code>http://127.0.0.1:4173</code>, try to register as an AI agent, then turn on AI registration and try again.</p>
-    </section>
-
-    <section class="block frame">
-      <h2>Add it to an app</h2>
-      <p class="note">Keep <code>secrat</code> on the server. In the browser, use <code>secrat/browser</code>, or the Angular and Vue entry points.</p>
-      <div class="steps">
-        <article class="step">
-          <span>01 Server</span>
-          <h3>Create one monitor</h3>
-          <p>Start a single <code>createSecrat()</code> instance and reuse it on collect, login, register, and HTML routes.</p>
-        </article>
-        <article class="step">
-          <span>02 Browser</span>
-          <h3>Track page views</h3>
-          <p>Call <code>startTracking()</code> once in the root layout. Angular 20+ and Vue 3 have dedicated helpers.</p>
-        </article>
-        <article class="step">
-          <span>03 Policy</span>
-          <h3>Check registration</h3>
-          <p>Run <code>checkRegistration()</code> before writing a new account. Classification is an estimate, not identity proof.</p>
-        </article>
-      </div>
-      <div class="chips">
-        <span>Express / Node</span>
-        <span>Next.js</span>
-        <span>React</span>
-        <span>Angular 20+</span>
-        <span>Vue 3</span>
-        <span>Plain JavaScript</span>
+npm start</code></pre>
+          <p>Use Node.js 18+ and open <code>http://127.0.0.1:4173</code>. For sample traffic on macOS or Linux, replace the last command with <code>SECRAT_SAMPLE=1 npm start</code>.</p>
+        </div>
       </div>
     </section>
   </main>
-
   <footer>
-    <div class="frame meta">
-      <span>MIT licensed. Classification is an estimate.</span>
-      <span>
-        <a href="https://www.npmjs.com/package/secrat">npm</a>
-        ·
-        <a href="https://github.com/Gabooovwv/secrat">GitHub</a>
-      </span>
+    <div class="frame row">
+      <span>Secrat · MIT license · Visitor classifications are estimates.</span>
+      <a href="https://www.npmjs.com/package/secrat">npm <svg><use href="#out"/></svg></a>
+      <a href="https://github.com/Gabooovwv/secrat">GitHub <svg><use href="#out"/></svg></a>
     </div>
   </footer>
-  <script>
-    const button = document.getElementById("copy-install")
-    const command = document.getElementById("install-cmd")
-
-    function fallbackCopy(text) {
-      const range = document.createRange()
-      range.selectNodeContents(command)
-      const selection = window.getSelection()
-      selection.removeAllRanges()
-      selection.addRange(range)
-      const copied = document.execCommand("copy")
-      selection.removeAllRanges()
-      if (!copied) {
-        selection.addRange(range)
-        throw new Error("copy unavailable")
-      }
-    }
-
-    button.addEventListener("click", async () => {
-      try {
-        if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(command.textContent)
-        else fallbackCopy(command.textContent)
-        button.textContent = "Copied"
-        setTimeout(() => { button.textContent = "Copy" }, 1400)
-      } catch {
-        try {
-          fallbackCopy(command.textContent)
-          button.textContent = "Copied"
-          setTimeout(() => { button.textContent = "Copy" }, 1400)
-        } catch {
-          button.textContent = "Copy manually"
-        }
-      }
-    })
-  </script>
 </body>
 </html>
