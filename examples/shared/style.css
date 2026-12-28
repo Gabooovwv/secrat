@@ -1,0 +1,37 @@
+:root {
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #143a33;
+  background: #f3f7f5;
+}
+* { box-sizing: border-box }
+body, h1, h2, p { margin: 0 }
+main { width: min(94%, 610px); margin: clamp(24px, 9vh, 90px) auto; padding: 0 12px }
+header { display: flex; align-items: center; gap: 14px; margin-bottom: 36px }
+strong { font-size: 25px; letter-spacing: -.05em }
+span { font-size: 14px; border-left: 1px solid #b8cec5; padding-left: 14px }
+h1, h2 { line-height: 1.15; letter-spacing: -.035em }
+h1 { font-size: clamp(30px, 6vw, 40px) }
+h2 { font-size: 21px }
+p { color: #526963; margin: 10px 0 16px }
+a { color: #08684f; font-weight: 600; text-underline-offset: 4px }
+section {
+  margin-top: 32px;
+  padding: clamp(16px, 5vw, 28px);
+  border: 1px solid #d5e4dc;
+  border-radius: 16px;
+  background: white;
+}
+.actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px }
+button {
+  background: #15473b; color: white; border: 1px solid #15473b; padding: 12px 10px;
+  border-radius: 8px; cursor: pointer; font: inherit; font-size: 15px; font-weight: 580;
+}
+button:nth-child(even) { color: #15473b; background: white }
+button:hover { background: #08684f; color: white }
+button:disabled { opacity: .65; cursor: wait }
+:focus-visible { outline: 3px solid #7864dd; outline-offset: 3px }
+output { display: block; margin-top: 20px; font-size: 14px; color: #34574e }
+@media (max-width: 460px) {
+  .actions { grid-template-columns: 1fr }
+  header { margin-bottom: 20px }
+}

@@ -14,13 +14,28 @@ export function header(request: RequestLike, name: string): string {
 }
 
 // The matched token, never the raw header, is safe to include in event data.
-const aiTokens = [
-  "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ChatGPT-Agent",
-  "ClaudeBot", "Claude-SearchBot", "Claude-User", "Claude-Agent",
-  "PerplexityBot", "Perplexity-User",
-  "Bytespider", "cohere-ai", "YouBot", "MistralAI-User", "Meta-ExternalAgent",
-  "Meta-ExternalFetcher", "Google-CloudVertexBot", "Google-Agent",
-] as const;
+export type AgentPurpose = "crawler" | "user-initiated" | "unknown";
+export const agents = new Map<string, [string, AgentPurpose]>([
+  ["GPTBot", ["OpenAI", "crawler"]],
+  ["OAI-SearchBot", ["OpenAI", "crawler"]],
+  ["ChatGPT-User", ["OpenAI", "user-initiated"]],
+  ["ChatGPT-Agent", ["OpenAI", "user-initiated"]],
+  ["ClaudeBot", ["Anthropic", "crawler"]],
+  ["Claude-SearchBot", ["Anthropic", "crawler"]],
+  ["Claude-User", ["Anthropic", "user-initiated"]],
+  ["Claude-Agent", ["Anthropic", "unknown"]],
+  ["PerplexityBot", ["Perplexity", "crawler"]],
+  ["Perplexity-User", ["Perplexity", "user-initiated"]],
+  ["Bytespider", ["ByteDance", "unknown"]],
+  ["cohere-ai", ["Cohere", "unknown"]],
+  ["YouBot", ["You.com", "unknown"]],
+  ["MistralAI-User", ["Mistral AI", "unknown"]],
+  ["Meta-ExternalAgent", ["Meta", "crawler"]],
+  ["Meta-ExternalFetcher", ["Meta", "user-initiated"]],
+  ["Google-CloudVertexBot", ["Google", "crawler"]],
+  ["Google-Agent", ["Google", "user-initiated"]],
+]);
+const aiTokens = [...agents.keys()];
 const aiPattern = new RegExp("\\b(" + aiTokens.join("|") + ")\\b", "i");
 const crawler = /bot\b|spider|crawler|slurp|headlesschrome|phantomjs|selenium|playwright|puppeteer|facebookexternalhit|lighthouse/i;
 const browser = /\b(?:Chrome|Chromium|CriOS|Firefox|FxiOS|Safari|Edg|OPR|MSIE|Trident)[ /]\d/i;

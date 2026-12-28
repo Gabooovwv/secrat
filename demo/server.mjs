@@ -3,7 +3,10 @@ import { createServer } from "node:http";
 import { createSecrat } from "secrat";
 
 const port = Number(process.env.PORT ?? 4173);
-const monitor = createSecrat({ historyLimit: 100 });
+const sample = process.env.SECRAT_SAMPLE === "1";
+const hour = 3_600_000;
+let sampleTime = sample ? Date.now() - 23 * hour : undefined;
+const monitor = createSecrat({ trends: true, historyLimit: 100, now: () => sampleTime ?? Date.now() });
 const files = new Map([
   ["/", ["index.html", "text/html"]],
   ["/demo.css", ["demo.css", "text/css"]],
@@ -32,6 +35,21 @@ function simulate(action, client) {
   }
 }
 
+// Replay a short fixture through the same monitor as the live controls.
+if (sample) {
+  const volumes = [18, 23, 17, 21, 12, 9, 5, 7, 4, 6, 10, 14, 23, 30, 24, 35, 42, 32, 39, 28, 37, 46, 35, 22];
+  const mix = ["human", "claude", "human", "bot", "human", "openai", "human", "human", "unknown", "human"];
+  for (const [i, views] of volumes.entries()) {
+    for (let j = 0; j < views; j++) simulate("page", mix[(i + j) % mix.length]);
+    simulate(i % 4 ? "success" : "failure", "human");
+    if (i % 3 === 0) simulate("register", "human");
+    if (i % 5 === 0) simulate("failure", "openai");
+    if (i % 4 === 3) simulate("register", "claude");
+    sampleTime += hour;
+  }
+  sampleTime = undefined;
+}
+
 const server = createServer(async (req, res) => {
   const end = (status, data) => {
     res.statusCode = status;
@@ -53,8 +71,12 @@ const server = createServer(async (req, res) => {
   }
   if (path === "/api/secrat") return monitor.middleware("collect")(req, res, () => {});
   if (req.method === "GET" && path === "/report") {
+    const period = new URL(req.url, "http://localhost").searchParams.get("period") ?? "hour";
+    if (!["hour", "day", "week", "month"].includes(period)) return end(400);
     res.setHeader("Content-Type", "application/json");
-    return end(200, JSON.stringify({ ...monitor.report(), events: monitor.events().reverse() }));
+    return end(200, JSON.stringify({
+      ...monitor.report(), sample, trends: monitor.trends(period), events: monitor.events().reverse(),
+    }));
   }
   if (req.method !== "POST" || req.headers.origin !== "http://" + req.headers.host ||
       req.headers["x-secrat-demo"] !== "1") return end(403);

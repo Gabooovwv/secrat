@@ -4,6 +4,8 @@ Secrat aggregates page views on your own server, logs login attempts, and checks
 
 **By default, registration is blocked for detected AI agents.** Classification is an estimate. An automated browser that hides its identifiers can look like a human. The package leaves normal authentication and abuse protection to the application.
 
+Use Secrat in-process or connect multiple applications to the [self-hosted dashboard](https://github.com/Gabooovwv/secrat/tree/main/service) with Docker Compose and PostgreSQL. The managed service at `secrat.cloud` is [planned](https://github.com/Gabooovwv/secrat/blob/main/ROADMAP.md), not required or contacted by default.
+
 ## Try it
 
 In the source directory, with Node.js 18 or later, run:
@@ -16,6 +18,8 @@ npm start
 
 Open the [local demo](http://127.0.0.1:4173). Choose an AI agent, try to register, turn on **AI registration**, and try again. Both decisions appear in the log. The demo measures real browser page views and simulates the other actions. It listens only on the local machine. The switch updates the demo server.
 
+For a populated chart, run `SECRAT_SAMPLE=1 npm start` on macOS or Linux. The demo replays 24 hourly samples before accepting live events. Change the period or select a bar with the mouse or arrow keys. Agent totals cover the whole displayed window, not just the selected bar. Without the flag the monitor starts empty.
+
 The project site is at [gabooovwv.github.io/secrat](https://gabooovwv.github.io/secrat/). It includes a screenshot of the running demo.
 
 In the host application directory, install the package from npm.
@@ -23,6 +27,21 @@ In the host application directory, install the package from npm.
 ```sh
 npm install secrat
 ```
+
+## Connect a domain to the dashboard (1.3.0)
+
+1. In a checkout of this repository, copy `.env.example` to `.env`. Set a random database password, an administrator email and a separate random administrator password (12–256 characters). Run `docker compose up -d --build`. See the [deployment guide](https://github.com/Gabooovwv/secrat/blob/main/service/README.md) for production HTTPS, backups and upgrades.
+2. Log in at [http://127.0.0.1:4180](http://127.0.0.1:4180), create a project such as `example.com` / `production` and click **Create API key**. Save the two displayed variables on your **application server** (Next.js: `.env.local`, never `NEXT_PUBLIC_*`). Restart the application.
+3. Add `endpoint` and `apiKey` to the existing `createSecrat` call as shown below. Keep the page, login and registration hooks on the routes you want to monitor. Visit the application and select the project in the dashboard. It refreshes every five seconds.
+
+```dotenv
+SECRAT_ENDPOINT=https://monitor.example.com
+SECRAT_API_KEY=replace-with-the-project-write-key
+```
+
+`SECRAT_ENDPOINT` is the **monitoring server**, not the monitored website. For local development on the same host, use `http://127.0.0.1:4180`. The project is determined by its key, not a request header. Use a different key for each domain and environment. A key can submit events but cannot read reports. Omit both variables for local-only monitoring.
+
+Try the [runnable Next.js, Angular and Vue examples](https://github.com/Gabooovwv/secrat/tree/main/examples) to check page views, login outcomes and registration decisions against your own dashboard. They use the SDK from the checkout and keep project keys on the server.
 
 ## 1. Server
 
@@ -33,6 +52,8 @@ Create one instance when the server starts. Use that same instance on every rout
 import { createSecrat } from "secrat"
 
 export const monitor = createSecrat({
+  endpoint: process.env.SECRAT_ENDPOINT,
+  apiKey: process.env.SECRAT_API_KEY,
   allowAIRegistration: process.env.ALLOW_AI_REGISTRATION === "true",
   historyLimit: 200,
   onEvent(event) {
@@ -56,7 +77,7 @@ app.post("/api/register", monitor.middleware("registration"), register)
 app.get(["/", "/pricing", "/account"], monitor.middleware("page"), renderHtml)
 ```
 
-`page` handles direct GET requests, including bots that do not run JavaScript. It skips HEAD, known prefetch, and RSC requests. Do not attach it to static file or API routes. If the server counts the initial load this way, use `trackInitial: false` in the browser.
+`page` handles direct GET requests, including bots that do not run JavaScript. It skips HEAD, known prefetch and RSC requests, and browser fetches with a non-document destination. Do not attach it to static file or API routes. If the server counts the initial load this way, use `trackInitial: false` in the browser.
 
 ### Next.js App Router / Fetch API
 
@@ -93,7 +114,7 @@ export const proxy = monitor.wrap("page", () => NextResponse.next())
 export const config = { matcher: ["/", "/pricing", "/account/:path*"] }
 ```
 
-If the proxy, routes, and serverless functions run in separate processes, forward events to a shared log. In-memory counters live separately in each instance.
+If the proxy, routes and serverless functions run in separate processes, configure the same project key on each instance. In-memory counters remain separate. See the [Next.js 16 example](https://github.com/Gabooovwv/secrat/tree/main/examples/next) for `waitUntil` in the proxy and `after(() => monitor.flush())` in a route handler. Use the same post-response pattern on login and registration routes when your host can suspend execution.
 
 ## 2. Browser
 
@@ -212,11 +233,87 @@ const lastLogins = recent.filter(event => event.type === "login")
 | `events()` | By default, the last 200 events in chronological order. `historyLimit: 0` disables the in-memory log. |
 | `onEvent` | Optional function for every event. `deliveryErrors` counts reported synchronous or asynchronous forwarding failures. |
 
-Local history and counters are cleared on restart. For a durable log, connect `onEvent` to your own log collector. Event delivery does not wait for asynchronous storage and does not retry. If you need guaranteed delivery, queue events durably in the host application. Expose the totals and events only on a protected admin surface.
+Local history and counters are cleared on restart. `onEvent` is independent of dashboard delivery and is not retried. Expose reports only on a protected admin surface.
 
-The browser sends an empty POST to a same-origin endpoint, marked with `x-secrat-view`. The package does not read form fields, send cookies, page paths, or referrer URLs, and does not log raw headers, IP addresses, passwords, or tokens. Configure your own web server access logs separately. For login data handling, see the [OWASP logging cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html).
+The optional server forwarder sends page views, login outcomes and registration decisions to `POST /v1/events`. It excludes account IDs, URLs, raw headers and secrets. Route counts, API timings, error codes, availability, Web Vitals and policy controls remain local. Your application's authentication does not wait for the dashboard.
 
-The public collector accepts page views only. Counters can be inflated artificially, so set a rate limit on the endpoint. Login and registration results are recorded only by server-side code.
+`monitor.deliveryReport()` returns `enabled`, `queued`, `sent`, `dropped`, `errors` and `retries`. Each monitor buffers up to 500 events (including in-flight events), sending batches of up to 50 after 250 ms or when full. Each attempt has a two-second timeout. Network failures and HTTP 408, 429, 500, 502, 503 and 504 get up to two retries with the same IDs. New events beyond capacity and failed batches are dropped. No redirects or fallback destinations are used. `await monitor.flush()` waits for pending events to finish or be dropped; check the delivery report for failures. Use a durable queue in your application if process termination must not lose events.
+
+The browser sends an empty POST to a same-origin endpoint, marked with `x-secrat-view`. It does not read form fields or send cookies, raw page paths or referrer URLs. Secrat does not log raw headers, IP addresses, passwords or tokens. Configure your own web server access logs separately. For login data handling, see the [OWASP logging cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html).
+
+By default the public collector accepts only page views. You can also allow browser error codes and Web Vitals. Browser data can be inflated artificially, so rate-limit the endpoint. Only server-side code records authentication outcomes, server errors, API timings and health results.
+
+## 5. Optional monitoring (1.2.0)
+
+Add only the options you need to your existing server instance. No migration is required. These reports are process-local, reset on restart and do not change `report()` or the event schema. `onEvent` still forwards only page views, logins and registration decisions.
+
+```ts
+const monitor = createSecrat({
+  trends: true,
+  routeLabels: ["/", "/products/:id"],
+  apiLabels: ["product"],
+  errorCodes: ["PRODUCT_LOOKUP", "SCRIPT", "PROMISE"],
+  webVitals: true,
+  services: ["database"],
+  healthMaxGapMs: 120_000,
+})
+```
+
+### Trends and agents
+
+`monitor.trends("hour")` returns `{ since, buckets, agents }` or `null` when disabled. Each bucket contains `start`, `traffic`, `logins` and `registrations`. The oldest bucket comes first. `since` is the later of process monitoring start and the window start. Empty buckets are zero-filled, including time before `since` when no measurements were available.
+
+- `hour` (default): 24 buckets, starting on the hour.
+- `day`: 30 buckets, starting at midnight.
+- `week`: 12 buckets, starting Monday at midnight.
+- `month`: 12 buckets, starting on the first day of the calendar month at midnight.
+
+All boundaries are UTC, inclusive at the start and exclusive at the end. Each window includes the current partial bucket. Older buckets expire independently of `historyLimit`, even when it is zero. Tests can pass `now: () => epochMilliseconds`.
+
+`agents` contains one row per detected AI identifier with `provider`, `agent`, `purpose`, `views`, `logins` and `registrations`. The purpose is an estimate (`crawler`, `user-initiated` or `unknown`). Unnamed custom AI matches appear as `Unattributed`. Sum `views` to compare with the window's AI page views, not the lifetime total.
+
+### Page labels, errors and Web Vitals
+
+Pass static templates using `monitor.page(request, "/products/:id")`, `monitor.middleware("page", "/products/:id")` or `monitor.wrap("page", render, "/products/:id")`. With `routeLabels` enabled, the first 100 distinct labels get their own counters. Missing, unlisted and excess labels go to `other`. Never use a real URL, user ID or a query string as a configured template.
+
+Call `monitor.recordError("PRODUCT_LOOKUP")` in an application error handler. Unlisted codes return `false`. Use uppercase letters, digits and underscores, starting with a letter (64 characters maximum). Do not pass exceptions or messages.
+
+For optional browser measurements, add these options to the **same** tracking call used for navigation. Install `web-vitals` in the host app only if using its observers. The example assumes the server counts the first view.
+
+```ts
+import { startTracking } from "secrat/browser"
+import { onLCP, onINP, onCLS } from "web-vitals"
+
+const stop = startTracking({
+  trackInitial: false,
+  routeLabel: () => /^\/products\/[^/]+$/.test(location.pathname) ? "/products/:id" : undefined,
+  browserErrors: { error: "SCRIPT", unhandledrejection: "PROMISE" },
+  webVitals: { onLCP, onINP, onCLS },
+})
+// Call stop() on teardown.
+```
+
+`monitor.observations()` returns `routes`, `errors` (separate `server` and `browser` counters per code) and `webVitals` (`count` and `mean` per metric). LCP and INP are in milliseconds; CLS is unitless. A zero count means no samples. Only the configured label, error code or metric name and value are sent, never exception details or performance entries. `stop()` detaches Secrat listeners; the underlying `web-vitals` observers live for the document lifetime. SSR does nothing.
+
+### API performance
+
+Use one adapter per endpoint with a static `apiLabels` entry (up to 100). Unknown labels throw at setup.
+
+```ts
+// Fetch / Next.js
+export const GET = monitor.measure("product", getProduct)
+
+// Express alternative
+app.get("/api/products/:id", monitor.measureMiddleware("product"), getProductHandler)
+```
+
+`monitor.performanceReport()` returns lifetime request counts, `statusClasses`, `errors`, `errorRate` (a fraction), elapsed `processingMs` and the AI subset in `ai` per label. Errors include 4xx, 5xx, unknown responses, throws and aborts. Fetch timing ends at handler settlement or abort, not body streaming. Node records the first finish, close or synchronous throw. `p95Ms` and `p99Ms` use nearest rank over the latest 1,000 completions per label. The rate and percentiles are `null` until the first sample.
+
+### Availability
+
+Run checks in the host or an independent observer. After each check, call `monitor.recordHealth("database", healthy ? "up" : "down")` with a configured service name. Secrat does not schedule probes or contact services.
+
+`monitor.availabilityReport()` shows `status`, `lastCheckAt`, `lastResult`, `downSince`, `lastRecoveryAt` and cumulative `downtimeMs`. A service starts `missing`. A check older than `healthMaxGapMs` (default two minutes) is `stale`: downtime stops accruing at the limit, and an unobserved gap is not a confirmed recovery. To detect an outage of the application itself, run the monitor in a separate process that checks the application's health endpoint and records the results there.
 
 ## Detection limits
 

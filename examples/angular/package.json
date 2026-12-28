@@ -1,0 +1,18 @@
+{
+  "name": "secrat-angular-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild main.ts --bundle --format=esm --minify --outfile=dist/app.js",
+    "start": "node --env-file-if-exists=.env.local ../shared/server.mjs 4200"
+  },
+  "dependencies": {
+    "@angular/common": "20.3.36",
+    "@angular/compiler": "20.3.36",
+    "@angular/core": "20.3.36",
+    "@angular/platform-browser": "20.3.36",
+    "@angular/router": "20.3.36",
+    "rxjs": "^7.8.2",
+    "secrat": "file:../.."
+  }
+}

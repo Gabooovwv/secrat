@@ -57,6 +57,20 @@ test("HTML adapter excludes prefetch, RSC and HEAD requests", async () => {
   assert.equal(monitor.report().traffic.ai, 1);
 });
 
+test("page adapters ignore background route fetches when a proxy strips RSC headers", async () => {
+  const monitor = createSecrat();
+  const view = monitor.wrap("page", () => new Response("html"));
+  const middleware = monitor.middleware("page");
+  for (const headers of [
+    { "sec-fetch-dest": "empty" }, { accept: "text/x-component" },
+    { "sec-fetch-dest": "document" }, { "sec-fetch-dest": "iframe" }, {},
+  ]) {
+    await view(request("Safari/17", headers, "GET"));
+    middleware({ method: "GET", headers }, {}, () => {});
+  }
+  assert.equal(monitor.report().traffic.total, 6);
+});
+
 test("Node middleware logs aborted responses only once", () => {
   const monitor = createSecrat();
   const response = new EventEmitter();

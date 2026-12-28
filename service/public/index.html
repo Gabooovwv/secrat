@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Secrat · Self-hosted</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="frame row">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="#143a33"/>
+        <path d="M24 8H13L7 15h13M8 24h11l6-7H12" stroke="#adf4bb" stroke-width="3" fill="none" stroke-linejoin="round"/>
+      </svg>
+      <strong>secrat</strong>
+      <span class="edition">Self-hosted</span>
+      <div class="row" id="account" hidden>
+        <span id="email"></span>
+        <button type="button" id="logout">Log out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="frame">
+    <div id="loading" role="status">
+      <p id="loading-message">Connecting to Secrat…</p>
+      <button id="retry" hidden>Try again</button>
+      <noscript>Enable JavaScript to use the dashboard.</noscript>
+    </div>
+    <p class="error" id="error" role="alert"></p>
+
+    <div id="setup" class="card" hidden>
+      <aside>
+        <div id="intro">
+          <h2>Traffic and access</h2>
+          <p>See who visits your sites, which AI agents are active and how login and registration attempts turn out.</p>
+        </div>
+        <div id="steps" hidden>
+          <h2>Connect a site</h2>
+          <ol>
+            <li>Create a project for one domain and environment.</li>
+            <li>Generate a project API key.</li>
+            <li>Configure Secrat on your application server.</li>
+          </ol>
+        </div>
+        <svg class="network" viewBox="0 0 360 184" aria-hidden="true" fill="none">
+          <g stroke="#81c6ad" stroke-opacity=".42">
+            <circle cx="180" cy="112" r="106"/>
+            <circle cx="180" cy="112" r="78"/>
+            <path d="M0 58h76l54 54h100l54-54h76M0 152h85l40-40h110l40 40h85M180 0v184M0 112h360" stroke-dasharray="4 4"/>
+          </g>
+          <g fill="#adf4bb">
+            <circle cx="76" cy="58" r="5"/><circle cx="275" cy="152" r="5"/>
+            <circle cx="258" cy="112" r="3"/><circle cx="180" cy="34" r="3"/>
+            <circle cx="85" cy="152" r="4" fill="#b9aeff"/><circle cx="284" cy="58" r="4" fill="#b9aeff"/>
+            <rect x="150" y="82" width="60" height="60" rx="17"/>
+          </g>
+          <path d="M196 96h-22l-12 14h26m-24 18h22l12-14h-26" stroke="#143a33" stroke-width="6" stroke-linejoin="round"/>
+        </svg>
+      </aside>
+
+      <form id="auth" method="post" hidden>
+        <h1 id="auth-title" tabindex="-1">Log in</h1>
+        <p id="auth-note">Use your Secrat admin account.</p>
+        <label for="login-email">Email</label>
+        <input required type="email" name="email" id="login-email" maxlength="254" autocomplete="username" placeholder="you@example.com">
+        <label for="password">Password</label>
+        <input required type="password" name="password" id="password" maxlength="256" autocomplete="current-password" aria-describedby="password-hint">
+        <p id="password-hint" hidden>Use at least 12 characters.</p>
+        <p class="error" id="auth-error" role="alert"></p>
+        <button class="primary" id="auth-submit">Log in</button>
+        <button type="button" class="link" id="auth-mode" hidden>Create an account</button>
+      </form>
+
+      <form id="new-project" method="post" hidden>
+        <h1 tabindex="-1" id="new-title">Create a project</h1>
+        <p>Keep production and staging traffic separate.</p>
+        <label for="name">Project name</label>
+        <input required name="name" id="name" maxlength="80" autocomplete="off" placeholder="Storefront">
+        <label for="domain">Domain</label>
+        <input required name="domain" id="domain" aria-describedby="domain-hint" placeholder="shop.example.com"
+          autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="253" pattern="[a-zA-Z0-9.\-]+">
+        <p id="domain-hint">Hostname only, without a protocol, port or path.</p>
+        <label for="environment">Environment</label>
+        <input required name="environment" id="environment" value="production" list="environments"
+          autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32">
+        <datalist id="environments">
+          <option value="production"></option>
+          <option value="staging"></option>
+          <option value="development"></option>
+        </datalist>
+        <p class="error" id="project-error" role="alert"></p>
+        <div class="row actions">
+          <button type="button" id="cancel-project">Cancel</button>
+          <button class="primary">Create project</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="dashboard" hidden>
+      <div class="row toolbar">
+        <div class="row switcher">
+          <select id="project" aria-label="Project by domain and environment"></select>
+          <button id="add-project"><span aria-hidden="true">+</span> New project</button>
+        </div>
+        <div class="row" id="key-controls" hidden>
+          <span class="badge good">API key active</span>
+          <button id="rotate">Rotate key</button>
+          <button id="revoke" class="danger">Revoke key</button>
+        </div>
+      </div>
+      <section class="row callout" id="connect" hidden>
+        <div>
+          <h2>Connect your application</h2>
+          <p>Create an API key to send events from your server. You’ll only see the key once.</p>
+        </div>
+        <button id="create-key" class="primary">Create API key</button>
+      </section>
+      <div class="row title">
+        <div>
+          <h1 id="project-name" tabindex="-1"></h1>
+          <p>Traffic and access · Last 24 UTC hours, including the current hour</p>
+        </div>
+        <div class="freshness">
+          <span id="status" role="status"></span>
+          <p id="updated"></p>
+        </div>
+      </div>
+      <p id="report-message" role="status"></p>
+      <div id="report" hidden>
+        <div class="overview">
+          <section class="card">
+            <h2>Page views</h2>
+            <strong id="views"></strong>
+            <svg class="bar" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="human" height="1"/><rect class="ai" height="1"/>
+              <rect class="bot" height="1"/><rect class="unknown" height="1"/>
+            </svg>
+            <div class="metrics traffic">
+              <span><i class="human"></i>Human <b id="human"></b></span>
+              <span><i class="ai"></i>AI <b id="ai"></b></span>
+              <span><i class="bot"></i>Other bot <b id="bot"></b></span>
+              <span><i class="unknown"></i>Unknown <b id="unknown"></b></span>
+            </div>
+          </section>
+          <section class="card">
+            <h2>Login attempts</h2>
+            <strong id="logins"></strong>
+            <div class="metrics">
+              <span>Successful <b id="success"></b></span>
+              <span>Failed <b id="failure"></b></span>
+              <span>Unknown <b id="uncertain"></b></span>
+            </div>
+          </section>
+          <section class="card">
+            <h2>Registration requests</h2>
+            <strong id="registrations"></strong>
+            <div class="metrics">
+              <span>Allowed <b id="allowed"></b></span>
+              <span>Blocked <b id="blocked"></b></span>
+            </div>
+          </section>
+        </div>
+
+        <div class="details">
+          <section class="card">
+            <div class="row heading">
+              <h2>Hourly page views</h2>
+              <div class="row legend"><span><i class="human"></i>Other views</span><span><i class="ai"></i>AI views</span></div>
+            </div>
+            <p id="window"></p>
+            <p class="empty" id="no-views">No page views in this window.</p>
+            <div id="chart" hidden>
+              <div class="plot">
+                <div class="scale" aria-hidden="true"><span id="peak"></span><span>0</span></div>
+                <div id="buckets" role="radiogroup" aria-label="Select an hour, UTC"></div>
+              </div>
+              <p id="reading"></p>
+            </div>
+          </section>
+          <section class="card">
+            <h2>AI activity by agent</h2>
+            <p>Totals for the full 24-hour window</p>
+            <p class="empty" id="no-agents">No AI activity in this window.</p>
+            <div id="agent-list" class="scroll" tabindex="0" role="region" aria-label="AI activity" hidden>
+              <table aria-label="Counts by AI agent">
+                <thead><tr><th>Agent</th><th>Views</th><th>Logins</th><th>Registrations</th></tr></thead>
+                <tbody id="agents"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <section class="card log">
+          <div class="row heading">
+            <div>
+              <h2>Recent events</h2>
+              <p id="last-event"></p>
+            </div>
+            <select id="filter" aria-label="Filter recent events">
+              <option value="">All events</option>
+              <option value="pageview">Page views</option>
+              <option value="login">Logins</option>
+              <option value="registration">Registrations</option>
+            </select>
+          </div>
+          <div class="scroll" tabindex="0" role="region" aria-label="Recent events">
+            <table aria-label="Recent events, newest first">
+              <thead><tr><th>Time (UTC)</th><th>Visitor</th><th>Event</th><th>Result</th><th>Source</th></tr></thead>
+              <tbody id="events"></tbody>
+            </table>
+            <p class="empty" id="no-events"></p>
+          </div>
+        </section>
+        <footer>Visitor classifications are estimates. Login and registration totals include unsuccessful attempts.</footer>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="confirmation" aria-labelledby="confirm-title" aria-describedby="warning">
+    <h2 id="confirm-title"></h2>
+    <p class="target"></p>
+    <p id="warning"></p>
+    <p class="error" id="key-error" role="alert"></p>
+    <div class="row actions">
+      <button id="cancel-key" autofocus>Cancel</button>
+      <button id="confirm-key" class="destructive"></button>
+    </div>
+  </dialog>
+  <dialog id="secret" aria-labelledby="secret-title">
+    <h2 id="secret-title">Save your API key</h2>
+    <p class="target"></p>
+    <p>This key is shown only once. Set these variables on your application server and restart it. Never include the key in browser code.</p>
+    <label for="config">Server environment variables</label>
+    <textarea readonly id="config" rows="4" spellcheck="false" autocomplete="off"></textarea>
+    <p id="copy-result" role="status"></p>
+    <div class="row actions">
+      <button id="close-secret">Close</button>
+      <button class="primary" id="copy" autofocus>Copy configuration</button>
+    </div>
+  </dialog>
+</body>
+</html>

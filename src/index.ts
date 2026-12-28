@@ -1,8 +1,15 @@
 import { classify, header, type Classification, type RequestLike } from "./classify.js";
 import { adapters } from "./http.js";
+import { count, counters, createTrends, type Period } from "./trends.js";
+import { createObservations, type ObservationOptions } from "./observations.js";
+import { createPerformance } from "./performance.js";
+import { createAvailability } from "./availability.js";
+import { createForwarding } from "./forwarding.js";
 
-export { classify, type Classification, type RequestLike, type Visitor } from "./classify.js";
+export { classify, type Classification, type RequestLike, type Visitor, type AgentPurpose } from "./classify.js";
 export type { Route } from "./http.js";
+export type { Period, AgentCounts } from "./trends.js";
+export type { HealthResult, ServiceAvailability } from "./availability.js";
 
 export type LoginResult = "success" | "failure" | "unknown";
 
@@ -13,7 +20,21 @@ type Action =
 
 export type SecratEvent = Readonly<Classification & { timestamp: string } & Action>;
 
-export interface SecratOptions {
+export interface SecratOptions extends ObservationOptions {
+  /** Server-only HTTPS origin (HTTP allowed on loopback). Omit both settings for local-only use. */
+  endpoint?: string | undefined;
+  /** Server-only project write key. Required with endpoint; never include it in client code. */
+  apiKey?: string | undefined;
+  /** Maintain independent, bounded UTC calendar counters. */
+  trends?: boolean;
+  /** Clock returning Unix milliseconds. Defaults to Date.now. */
+  now?: () => number;
+  /** Static route names for API latency measurements. */
+  apiLabels?: readonly string[];
+  /** Services observed by the host application's health checks. */
+  services?: readonly string[];
+  /** Treat older health results as stale, by default after two minutes. */
+  healthMaxGapMs?: number;
   /** Defaults to false. Only applies to requests classified as AI. */
   allowAIRegistration?: boolean;
   /** Number of recent events in memory. Zero disables history, but keeps counters. */
@@ -37,10 +58,14 @@ export function createSecrat(options: SecratOptions = {}) {
   }
   setAllowAIRegistration(options.allowAIRegistration ?? false);
 
-  const startedAt = new Date().toISOString();
-  const traffic = { total: 0, ai: 0, human: 0, bot: 0, unknown: 0 };
-  const logins = { total: 0, success: 0, failure: 0, unknown: 0 };
-  const registrations = { total: 0, allowed: 0, blocked: 0 };
+  const now = options.now ?? Date.now;
+  const start = now();
+  const startedAt = new Date(start).toISOString();
+  const totals = counters();
+  const { traffic, logins, registrations } = totals;
+  const timeline = options.trends ? createTrends(start) : undefined;
+  const { observations, recordError, countRoute, collectObservation } = createObservations(options);
+  const { enqueue, flush, deliveryReport } = createForwarding(options);
   const history: SecratEvent[] = [];
   let cursor = 0;
   let deliveryErrors = 0;
@@ -58,6 +83,10 @@ export function createSecrat(options: SecratOptions = {}) {
     return history.slice(cursor).concat(history.slice(0, cursor));
   }
 
+  function trends(period: Period = "hour") {
+    return timeline?.read(period, new Date(now())) ?? null;
+  }
+
   function identify(request: RequestLike): Classification {
     const match = classify(request);
     if (match.visitor !== "ai" && isAI?.(request) === true) {
@@ -67,25 +96,15 @@ export function createSecrat(options: SecratOptions = {}) {
   }
 
   function emit(match: Classification, action: Action) {
-    const event: SecratEvent = Object.freeze({ timestamp: new Date().toISOString(), ...match, ...action });
-    switch (event.type) {
-      case "pageview":
-        traffic.total++;
-        traffic[event.visitor]++;
-        break;
-      case "login":
-        logins.total++;
-        logins[event.result]++;
-        break;
-      case "registration":
-        registrations.total++;
-        registrations[event.result]++;
-        break;
-    }
+    const date = new Date(now());
+    const event: SecratEvent = Object.freeze({ timestamp: date.toISOString(), ...match, ...action });
+    count(totals, event);
+    timeline?.record(date, event);
     if (historyLimit > 0) {
       history[cursor] = event;
       cursor = (cursor + 1) % historyLimit;
     }
+    enqueue(event);
     // A failing analytics destination must not alter an authentication decision.
     if (onEvent) {
       try {
@@ -96,21 +115,23 @@ export function createSecrat(options: SecratOptions = {}) {
     }
   }
 
-  function page(request: RequestLike) {
-    emit(identify(request), { type: "pageview", source: "server" });
+  function page(request: RequestLike, label?: string) {
+    const match = identify(request);
+    countRoute(label);
+    emit(match, { type: "pageview", source: "server" });
   }
 
-  // This is the only action the public telemetry endpoint can trigger.
-  function collectPage(request: RequestLike): number {
+  function collectBrowser(request: RequestLike): number {
     if (request.method !== "POST") return 405;
     const site = header(request, "sec-fetch-site");
     if (site && site !== "same-origin") return 403;
     const view = header(request, "x-secrat-view");
-    if (view !== "page" && view !== "webdriver") return 400;
+    if (view !== "page" && view !== "webdriver") return collectObservation(request, view);
     let match = identify(request);
     if (view === "webdriver" && match.visitor !== "ai") {
       match = { visitor: "bot", signal: "webdriver" };
     }
+    countRoute(header(request, "x-secrat-route"));
     emit(match, { type: "pageview", source: "browser" });
     return 204;
   }
@@ -136,7 +157,10 @@ export function createSecrat(options: SecratOptions = {}) {
 
   return {
     page, recordLogin, checkRegistration, setAllowAIRegistration, report, events,
-    ...adapters({ page, recordLogin, checkRegistration, collectPage }),
+    trends, observations, recordError, flush, deliveryReport,
+    ...createPerformance(identify, options.apiLabels ?? []),
+    ...createAvailability(options.services ?? [], now, options.healthMaxGapMs),
+    ...adapters({ page, recordLogin, checkRegistration, collectBrowser }),
   };
 }
 

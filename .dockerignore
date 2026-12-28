@@ -1,0 +1,8 @@
+*
+!package*.json
+!tsconfig.json
+!src
+!service
+service/node_modules
+service/test
+**/.env*

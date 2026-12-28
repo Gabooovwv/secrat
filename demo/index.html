@@ -23,6 +23,7 @@
     <div class="title">
       <h1>Traffic and access</h1>
       <span id="since"></span>
+      <a class="jump" href="#client">Simulate traffic ↓</a>
     </div>
     <div class="overview">
       <section>
@@ -55,23 +56,37 @@
       </section>
     </div>
     <div class="dashboard">
-      <section class="log">
+      <section class="trends">
         <div class="heading">
-          <h2>Event log</h2>
-          <select id="filter" aria-label="Filter log">
-            <option value="">All events</option>
-            <option value="pageview">Page view</option>
-            <option value="login">Login</option>
-            <option value="registration">Registration</option>
+          <h2>Traffic trends</h2>
+          <select id="period" aria-label="Trend period">
+            <option value="hour">Hourly</option>
+            <option value="day">Daily</option>
+            <option value="week">Weekly</option>
+            <option value="month">Monthly</option>
           </select>
         </div>
-        <div class="scroll">
-          <table>
-            <thead><tr><th>Time</th><th>Visitor</th><th>Event</th><th>Result</th></tr></thead>
-            <tbody id="events"></tbody>
-          </table>
-          <p id="empty" hidden>No matching events yet.</p>
+        <p id="history"></p>
+        <p id="no-views" hidden>No page views yet. <a href="#client">Simulate a page view</a> to start the chart.</p>
+        <div id="chart" hidden>
+          <div class="plot">
+            <div class="scale" aria-hidden="true"><span id="peak"></span><span>0</span></div>
+            <div id="buckets" role="radiogroup" aria-label="Page views by interval, UTC"></div>
+          </div>
+          <div class="reading">
+            <strong id="interval"></strong>
+            <div class="metrics">
+              <span><i class="human"></i>Human <b id="trend-human"></b></span>
+              <span><i class="ai"></i>AI <b id="trend-ai"></b></span>
+              <span><i class="bot"></i>Other bot <b id="trend-bot"></b></span>
+              <span><i class="unknown"></i>Unknown <b id="trend-unknown"></b></span>
+            </div>
+          </div>
         </div>
+        <h3>AI activity by agent</h3>
+        <p id="no-agents" hidden>No AI activity yet. <a href="#client">Choose an AI visitor</a> and simulate a page view, login or registration.</p>
+        <ul id="agents"></ul>
+        <p id="count-note" hidden>Totals cover the full time window, including failed logins and blocked registrations.</p>
       </section>
       <aside>
         <section>
@@ -99,6 +114,24 @@
           <p id="feedback" aria-live="polite">The trial does not create an account.</p>
         </section>
       </aside>
+      <section class="log">
+        <div class="heading">
+          <h2>Event log</h2>
+          <select id="filter" aria-label="Filter log">
+            <option value="">All events</option>
+            <option value="pageview">Page view</option>
+            <option value="login">Login</option>
+            <option value="registration">Registration</option>
+          </select>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Time</th><th>Visitor</th><th>Event</th><th>Result</th></tr></thead>
+            <tbody id="events"></tbody>
+          </table>
+          <p id="empty" hidden>No matching events yet.</p>
+        </div>
+      </section>
     </div>
     <footer>Results are estimates. The log shows the last 100 events and is cleared when the server restarts.</footer>
   </main>

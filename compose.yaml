@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: secrat
+      POSTGRES_USER: secrat
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "secrat", "-d", "secrat"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  monitor:
+    image: secrat-local:1.3.0
+    build:
+      context: .
+      dockerfile: service/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${SECRAT_PORT:-4180}:4180"
+    environment:
+      PGHOST: db
+      PGUSER: secrat
+      PGDATABASE: secrat
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      SECRAT_ORIGIN: ${SECRAT_ORIGIN:-http://127.0.0.1:${SECRAT_PORT:-4180}}
+      SECRAT_ADMIN_EMAIL: ${SECRAT_ADMIN_EMAIL:-}
+      SECRAT_ADMIN_PASSWORD: ${SECRAT_ADMIN_PASSWORD:-}
+      SECRAT_REGISTRATION: ${SECRAT_REGISTRATION:-false}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4180/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+volumes:
+  data:
